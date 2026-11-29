@@ -163,6 +163,8 @@ const PollFullCard: FC<Props> = ({ poll }) => {
 
   const { user } = localPoll;
   const t = useTranslations("polls");
+  const hasAuthor = !!user?.uuid && !user.is_deleted;
+  const authorName = hasAuthor ? [user.name, user.surname].filter(Boolean).join(" ") : t("deletedUser");
   const { data: session, status } = useSession();
   const communityVerified = isCommunityVerified(session?.user);
   const genderLabels = useGender();
@@ -287,32 +289,34 @@ const PollFullCard: FC<Props> = ({ poll }) => {
       <Card className="p-3">
         <CardHeader className="justify-beteen flex items-center gap-2">
           <Avatar
-            src={user.avatar}
+            src={hasAuthor ? (user.avatar ?? undefined) : undefined}
             className="min-h-10 min-w-10"
-            alt={`${user.name} ${user.surname}`}
-            title={`${user.name} ${user.surname}`}
+            alt={authorName}
+            title={authorName}
           />
           <div className="flex min-w-0 flex-1 items-end gap-1">
             <Link className="flex min-w-0 flex-col" href={`/polls/${localPoll.id}`}>
               <span className="text-default-500 text-tiny font-normal">
                 {new Date(localPoll.created_at).toLocaleDateString()}
               </span>
-              <span className="font-medium wrap-break-word">{`${user.name ?? ""} ${user.surname ?? ""}`.trim()}</span>
+              <span className="font-medium wrap-break-word">{authorName}</span>
             </Link>
-            <VerificationBadge kind={user.verification_badge} />
+            <VerificationBadge kind={hasAuthor ? user.verification_badge : null} />
           </div>
           <Dropdown>
             <DropdownTrigger>
               <Icon icon={ellipsisVerticalIcon} className="text-default-700 h-6 w-6 cursor-pointer" />
             </DropdownTrigger>
             <DropdownMenu>
-              <DropdownItem
-                key="author"
-                startContent={<Icon icon={userIcon} className="size-5" />}
-                onPress={() => setModalSection("author")}
-              >
-                {t("actions.author")}
-              </DropdownItem>
+              {hasAuthor ? (
+                <DropdownItem
+                  key="author"
+                  startContent={<Icon icon={userIcon} className="size-5" />}
+                  onPress={() => setModalSection("author")}
+                >
+                  {t("actions.author")}
+                </DropdownItem>
+              ) : null}
               <DropdownItem
                 key="timeline"
                 startContent={<Icon icon={calendarDaysIcon} className="size-5" />}
@@ -457,7 +461,7 @@ const PollFullCard: FC<Props> = ({ poll }) => {
                 </h3>
               </ModalHeader>
               <ModalBody>
-                {modalSection === "author" && <ShortUserSummary user={localPoll.user} />}
+                {modalSection === "author" && hasAuthor && <ShortUserSummary user={user} />}
                 {modalSection === "timeline" && (
                   <>
                     <p>

@@ -1435,17 +1435,18 @@
         },
         "deleteAccount": {
           "title": "Hesabê jê bibe",
-          "description": "Hesabê xwe yê e-syrians û hemû daneyên girêdayî bi domdarî jê bibe.",
+          "description": "Jêbirina domdar a hesabê xwe yê E-Syrians plan bike. Li jêr bibîne ka kîjan dane tên jêbirin û kîjan tomar dimînin.",
           "noPasswordTitle": "Berî her tiştî şîfreyekê saz bike",
           "noPasswordDescription": "Hesabê te bi têketina civakî hate çêkirin û şîfreyek li ser tune ye.",
           "noPasswordBody": "Berî ku tu bikaribî hesabê xwe jê bibî divê tu şîfreyekê saz bikî. Beşa \"Şîfre saz bike\" ya jorîn bikar bîne û paşê vegere vir.",
           "body": "Piştî jêbirinê, hesabê te dê piştî dema derfetê ya 15 rojî bi domdarî bê rakirin. Di vê demê de tu tenê dikarî têkevî hesabê xwe da ku jêbirinê betal bikî.",
           "cta": "Hesabê min jê bibe",
           "confirmTitle": "Hesabê xwe jê bibî?",
-          "warningBody": "Ev dê profîla te, rapirsî, deng, reaksîyon, piştrastkirin, lîsteyên temaşevanan, agahdarî û wêneya profîlê jê bibe. Piştî dema 15 rojî, ev nayê vegerandin.",
+          "warningBody": "Di jêbirina domdar de em profîla te, dengên takekesî, reaksîyon, piştrastkirin, lîsteyên temaşevanan, agahdarî, wêneya profîlê û pêşniyarên taybetmendiyên te jê dibin. Piştî dema 15 rojî ev nayê vegerandin.",
+          "retentionBody": "Rapirsiyên te bêyî agahiyên hesabê te dimînin, û rapirsiyên çalak heta roja xwe ya dawî didomin. Her çend dengên te yên takekesî bên jêbirin jî, encamên dawî naguhêrin. Hin rêzikên destûra beşdariyê û tomarên dayînê, ewlehiyê û çavdêriyê dikarin bimînin. Nivîsa rapirsiyê ya weşandî jî dimîne, tevî agahiyên ku te derbarê xwe de nivîsîne.",
           "appleRevocationNote": "Heke te bi Apple têketibe, dibe ku piştî jêbirina hesabê bi domdarî jî pêwîst be tu E-Syrians ji beşa Sign in with Apple ya mîhengên hesabê xwe yê Apple derxî.",
           "password": "Şîfreya xwe piştrast bike",
-          "acknowledgement": "Ez fêm dikim ku daneyên min dê piştî 15 rojên dema derfetê bi domdarî bên jêbirin.",
+          "acknowledgement": "Ez fêm dikim ku hesabê min dê piştî 15 rojan bi domdarî bê jêbirin û tomarên ku li jor hatine ravekirin dikarin bimînin.",
           "confirmCta": "Jêbirinê plan bike",
           "successToast": "Jêbirina hesabê hate plankirin",
           "close": "Bigire"
@@ -1867,6 +1868,7 @@
     "unknown_reason": "Sedemeke din"
   },
   "polls": {
+    "deletedUser": "Bikarhênerê jêbirî",
     "title": "Lêkolîn",
     "postedBy": "di navbera {start_date} û {end_date} de",
     "vote": "Dengdan",
@@ -2050,8 +2052,8 @@
     },
     "data": {
       "title": "What happens to your data",
-      "deleted": "The deletion process removes your account and associated profile, profile photo, saved audiences, notification registrations, and other account records, including polls and feature requests you created.",
-      "retained": "Limited records may be retained where needed for security, fraud prevention, moderation, or legal obligations. Aggregate statistics that no longer identify you may remain.",
+      "deleted": "Permanent deletion removes your account and profile, avatar, individual votes and reactions, verifications, saved audiences, notifications, and feature requests you created. Your email can then be used for a new account, without restoring the old account or its activity.",
+      "retained": "Polls and their options remain without your account details; active polls keep their original closing date. Finalized aggregate results remain unchanged even when your individual votes are removed. Restricted polls may retain hashed audience identifiers to preserve access rules, but not your saved contact lists or their names. Published poll text remains, including any information you wrote about yourself. Limited payment, security, fraud-prevention, and moderation records may remain; backups and previously exported analytics follow separate retention processes.",
       "privacy": "Read the E-Syrians Privacy Policy"
     }
   },
@@ -2074,7 +2076,7 @@
       "diagnostics": "If you enable crash reporting in the app’s privacy settings, Sentry can receive crash reports, diagnostic logs, and device and app information to help us fix problems. You can turn crash reporting off in the app.",
       "notifications": "Firebase Cloud Messaging can create a Firebase installation identifier for notification delivery on Android. If you enable push notifications, Expo and Firebase process device or installation identifiers and push tokens to route messages. Turning off push stops E-Syrians’ device registration for that account; it does not necessarily disable Firebase’s own initialization.",
       "publicProfile": "Your public profile can show your display name, profile photo, birth year, gender, ethnicity, hometown, country, verification status, and the social links you add. Other people may also see content you publish and participation where the relevant poll or feature makes it visible. Your email, national ID, full date of birth, street address, and private census responses are not intended for public display.",
-      "retention": "We retain information while it is needed to operate your account and provide the service. When account deletion is completed, we remove account records and associated data. Limited records may be retained for security, fraud prevention, moderation, or legal obligations. Aggregate statistics that no longer identify you may remain.",
+      "retention": "When account deletion is completed, we remove your account, profile, and individual votes and reactions. Polls and options remain without your account details, and finalized results are preserved. Published poll text may still contain information you wrote about yourself. Restricted polls may retain hashed audience identifiers to preserve access rules. Limited payment, security, and moderation records may remain; backups and previously exported analytics follow separate retention processes. See the account deletion page for details.",
       "deletion": "To request deletion without the mobile app, go to <deleteAccount>Delete your E-Syrians account</deleteAccount>. If you submit the request through account settings, you have 15 days to cancel before deletion is scheduled to take effect."
     },
     "appleSignIn": {
