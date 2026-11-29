@@ -2,13 +2,13 @@
 import UserCardLinksDropdown from "@/components/account/public-verify/dropdown-items";
 import useProvinces from "@/components/hooks/localization/provinces";
 import { VerificationBadge } from "@/components/shared/verification-badge";
-import { ESUser } from "@/lib/types/account";
+import { PublicUserReference } from "@/lib/types/account";
 import { Avatar, Card, CardBody } from "@heroui/react";
 import { useTranslations } from "next-intl";
 import { FC } from "react";
 
 type Props = {
-  user: ESUser;
+  user: PublicUserReference;
 };
 
 const ShortUserSummary: FC<Props> = ({ user }) => {
@@ -20,7 +20,7 @@ const ShortUserSummary: FC<Props> = ({ user }) => {
         <div className="flex items-start justify-between">
           <div className="w-10"></div>
           <div className="flex w-full items-center justify-center pt-4">
-            <Avatar src={user.avatar} size="lg" />
+            <Avatar src={user.avatar ?? undefined} size="lg" />
           </div>
           <UserCardLinksDropdown user={user} />
         </div>

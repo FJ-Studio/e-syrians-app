@@ -1432,17 +1432,18 @@
         },
         "deleteAccount": {
           "title": "Delete account",
-          "description": "Permanently delete your e-syrians account and all associated data.",
+          "description": "Schedule permanent deletion of your E-Syrians account. Review below which records are removed or retained.",
           "noPasswordTitle": "Set a password first",
           "noPasswordDescription": "Your account was created through a social sign-in and has no password on file.",
           "noPasswordBody": "You must set a password before you can delete your account. Use the \"Set password\" section above to add one, then return here.",
           "body": "Once deleted, your account will be scheduled for permanent removal after a 15-day grace period. During that window you can log in only to cancel the deletion.",
           "cta": "Delete my account",
           "confirmTitle": "Delete your account?",
-          "warningBody": "This will delete your profile, polls, votes, reactions, verifications, saved audiences, notifications, and avatar. After the 15-day grace period this cannot be undone.",
+          "warningBody": "Permanent deletion removes your profile, individual votes and reactions, verifications, saved audiences, notifications, avatar, and feature requests. After the 15-day grace period this cannot be undone.",
+          "retentionBody": "Polls you created remain without your account details, and active polls keep their original closing date. Finalized results remain unchanged even though your individual votes are removed. Limited audience-access rules, payment, security, and moderation records may remain. Published poll text is retained, so it may still contain information you wrote about yourself.",
           "appleRevocationNote": "If you used Sign in with Apple, you may also need to remove E-Syrians under Sign in with Apple in your Apple Account settings after permanent deletion.",
           "password": "Confirm your password",
-          "acknowledgement": "I understand my data will be deleted permanently after the 15-day grace period.",
+          "acknowledgement": "I understand that my account will be permanently deleted after 15 days and that the records described above may remain.",
           "confirmCta": "Schedule deletion",
           "successToast": "Account deletion scheduled",
           "close": "Close"
@@ -1864,6 +1865,7 @@
     "unknown_reason": "Unknown reason"
   },
   "polls": {
+    "deletedUser": "Deleted user",
     "title": "Polls",
     "postedBy": "between {start_date} and {end_date}",
     "vote": "Vote",
@@ -2047,8 +2049,8 @@
     },
     "data": {
       "title": "What happens to your data",
-      "deleted": "The deletion process removes your account and associated profile, profile photo, saved audiences, notification registrations, and other account records, including polls and feature requests you created.",
-      "retained": "Limited records may be retained where needed for security, fraud prevention, moderation, or legal obligations. Aggregate statistics that no longer identify you may remain.",
+      "deleted": "Permanent deletion removes your account and profile, avatar, individual votes and reactions, verifications, saved audiences, notifications, and feature requests you created. Your email can then be used for a new account, without restoring the old account or its activity.",
+      "retained": "Polls and their options remain without your account details; active polls keep their original closing date. Finalized aggregate results remain unchanged even when your individual votes are removed. Restricted polls may retain hashed audience identifiers to preserve access rules, but not your saved contact lists or their names. Published poll text remains, including any information you wrote about yourself. Limited payment, security, fraud-prevention, and moderation records may remain; backups and previously exported analytics follow separate retention processes.",
       "privacy": "Read the E-Syrians Privacy Policy"
     }
   },
@@ -2071,7 +2073,7 @@
       "diagnostics": "If you enable crash reporting in the app’s privacy settings, Sentry can receive crash reports, diagnostic logs, and device and app information to help us fix problems. You can turn crash reporting off in the app.",
       "notifications": "Firebase Cloud Messaging can create a Firebase installation identifier for notification delivery on Android. If you enable push notifications, Expo and Firebase process device or installation identifiers and push tokens to route messages. Turning off push stops E-Syrians’ device registration for that account; it does not necessarily disable Firebase’s own initialization.",
       "publicProfile": "Your public profile can show your display name, profile photo, birth year, gender, ethnicity, hometown, country, verification status, and the social links you add. Other people may also see content you publish and participation where the relevant poll or feature makes it visible. Your email, national ID, full date of birth, street address, and private census responses are not intended for public display.",
-      "retention": "We retain information while it is needed to operate your account and provide the service. When account deletion is completed, we remove account records and associated data. Limited records may be retained for security, fraud prevention, moderation, or legal obligations. Aggregate statistics that no longer identify you may remain.",
+      "retention": "When account deletion is completed, we remove your account, profile, and individual votes and reactions. Polls and options remain without your account details, and finalized results are preserved. Published poll text may still contain information you wrote about yourself. Restricted polls may retain hashed audience identifiers to preserve access rules. Limited payment, security, and moderation records may remain; backups and previously exported analytics follow separate retention processes. See the account deletion page for details.",
       "deletion": "To request deletion without the mobile app, go to <deleteAccount>Delete your E-Syrians account</deleteAccount>. If you submit the request through account settings, you have 15 days to cancel before deletion is scheduled to take effect."
     },
     "appleSignIn": {
