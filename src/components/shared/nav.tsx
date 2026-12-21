@@ -15,6 +15,7 @@ const Nav: FC = () => {
   const links = [
     { title: t("census"), link: "/census" },
     { title: t("polls"), link: "/polls" },
+    { title: t("promises"), link: "/promises" },
     { title: t("features"), link: "/feature-requests" },
   ];
 
@@ -36,6 +37,7 @@ const Nav: FC = () => {
           <Link
             key={link.link}
             href={link.link}
+            prefetch={link.link === "/promises" ? false : undefined}
             aria-current={isActive(link.link) ? "page" : undefined}
             className={`hover:text-primary rounded-medium px-3 py-2 text-base font-normal whitespace-nowrap ${
               isActive(link.link) ? "bg-primary/10 text-primary" : "text-foreground"

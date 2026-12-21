@@ -169,14 +169,14 @@ describe("header account menu", () => {
 
 describe("responsive public navigation", () => {
   it.each(["en", "ar", "ku"] as const)(
-    "offers the same three links on desktop and in the mobile menu (%s)",
+    "offers the same four links on desktop and in the narrow web menu (%s)",
     (locale) => {
       h.locale = locale;
-      h.pathname = "/feature-requests/123";
+      h.pathname = "/promises/123";
       const tree = renderNav();
       const desktop = all(tree, "LocalizedLink");
       const mobile = all(tree, "DropdownItem");
-      expect(desktop.map((item) => item.props.href)).toEqual(["/census", "/polls", "/feature-requests"]);
+      expect(desktop.map((item) => item.props.href)).toEqual(["/census", "/polls", "/promises", "/feature-requests"]);
       expect(mobile.map((item) => item.props.href)).toEqual(desktop.map((item) => item.props.href));
       expect(mobile.map((item) => item.props.children)).toEqual(desktop.map((item) => item.props.children));
       expect(mobile[2].props["aria-current"]).toBe("page");
