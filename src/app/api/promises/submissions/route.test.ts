@@ -192,3 +192,85 @@ describe("directory proposal drafts", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("timeline revisions", () => {
+  const timeline = {
+    ...draft,
+    kind: "timeline_update",
+    state: "changes_requested",
+    submitted_at: "2026-01-02T00:00:00Z",
+    payload: {
+      body: "The fictional library has started renovations.",
+      original_language: "en",
+      source: {
+        url: "https://example.test/library",
+        publisher: "Fictional library",
+        source_language: "en",
+      },
+    },
+  };
+  const edit = { ...body, id, kind: "timeline_update", version: 2 };
+  const submission = { ...edit, action: "submit" };
+
+  it("allows the owner to remove a source and submits the saved revision separately", async () => {
+    const revision = { ...timeline, version: 3, submitted_at: null, payload: { ...timeline.payload, source: null } };
+    fetchMock
+      .mockResolvedValueOnce(ok(timeline))
+      .mockResolvedValueOnce(ok(revision))
+      .mockResolvedValueOnce(ok(revision))
+      .mockResolvedValueOnce(ok({ ...revision, state: "pending_review" }));
+    const patched = await write({ ...edit, payload: { source: null, state: "approved", promise_id: id } });
+    expect(await patched.json()).toMatchObject({
+      data: { state: "changes_requested", version: 3, submitted_at: null },
+    });
+    const submitted = await write({ ...submission, version: 3 });
+    expect(await submitted.json()).toMatchObject({ data: { state: "pending_review", version: 3 } });
+    expect(
+      fetchMock.mock.calls.map(([url, init]) => [url, init?.method, init?.body && JSON.parse(String(init.body))]),
+    ).toEqual([
+      [`${api}/promise-contributions/${id}`, "GET", undefined],
+      [
+        `${api}/promise-contributions/${id}`,
+        "PATCH",
+        { source: null, expected_version: 2, recaptcha_token: "fixture-captcha" },
+      ],
+      [`${api}/promise-contributions/${id}`, "GET", undefined],
+      [
+        `${api}/promise-contributions/${id}/submit`,
+        "POST",
+        { expected_version: 3, recaptcha_token: "fixture-captcha" },
+      ],
+    ]);
+  });
+
+  it.each([
+    [{ author: { id } }, 404, undefined],
+    [{ state: "approved" }, 409, "promise_invalid_review_transition"],
+    [{ state: "pending_review" }, 409, "promise_invalid_review_transition"],
+    [{ state: "rejected" }, 409, "promise_invalid_review_transition"],
+    [{ version: 3 }, 409, "promise_revision_conflict"],
+  ])("does not PATCH an unowned, non-editable or stale update (%o)", async (changes, status, code) => {
+    fetchMock.mockResolvedValueOnce(ok({ ...timeline, ...changes }));
+    const response = await write(edit);
+    expect(response.status).toBe(status);
+    expect((await response.json()).code).toBe(code);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("requires an existing update and will not resubmit a version that was already reviewed", async () => {
+    expect((await write({ ...edit, id: undefined })).status).toBe(400);
+    fetchMock.mockResolvedValueOnce(ok(timeline));
+    const response = await write(submission);
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("promise_invalid_review_transition");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("validates the replacement source without forwarding malformed content", async () => {
+    fetchMock.mockResolvedValueOnce(ok(timeline));
+    const response = await write({ ...edit, payload: { source: { url: "ftp://example.test" } } });
+    expect(response.status).toBe(422);
+    expect((await response.json()).fields).toEqual(["source.url", "source.publisher"]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

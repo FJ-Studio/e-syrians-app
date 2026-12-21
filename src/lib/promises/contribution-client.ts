@@ -3,6 +3,7 @@ import type { Locale } from "@/lib/types/locale";
 import { isPromiseId } from "./browse";
 import { type DraftIssue, type DraftPayload, type Submission, submissionStates } from "./contributions";
 import type { DirectoryProposalKind, DirectoryProposalPayload } from "./directory-contributions";
+import type { TimelinePayload } from "./timeline-contributions";
 
 export type DraftReceipt = Pick<Submission, "id" | "state" | "version" | "submitted_at" | "updated_at">;
 type WriteResult =
@@ -18,7 +19,8 @@ export async function writePromiseDraft(
         payload: DraftPayload | DirectoryProposalPayload;
         kind?: DirectoryProposalKind;
       }
-    | { action: "submit"; draft: DraftReceipt; kind?: DirectoryProposalKind },
+    | { action: "save"; draft: DraftReceipt; kind: "timeline_update"; payload: Partial<TimelinePayload> }
+    | { action: "submit"; draft: DraftReceipt; kind?: DirectoryProposalKind | "timeline_update" },
 ): Promise<WriteResult> {
   let recaptcha_token: string;
   try {
@@ -54,6 +56,29 @@ export async function writePromiseDraft(
   } catch {
     return { ok: false, status: 503 };
   }
+}
+
+export async function resubmitTimelineUpdate(
+  locale: Locale,
+  draft: DraftReceipt,
+  changes: Partial<TimelinePayload>,
+): Promise<WriteResult | (Extract<WriteResult, { ok: false }> & { saved?: DraftReceipt })> {
+  let saved: DraftReceipt | undefined;
+  if (Object.keys(changes).length > 0) {
+    const result = await writePromiseDraft(locale, {
+      action: "save",
+      kind: "timeline_update",
+      draft,
+      payload: changes,
+    });
+    if (!result.ok) return result;
+    saved = result.receipt;
+    if (saved.state === "pending_review") return result;
+  }
+  const current = saved ?? draft;
+  if (current.submitted_at !== null) return { ok: false as const, status: 409, code: "timeline_revision_unchanged" };
+  const submitted = await writePromiseDraft(locale, { action: "submit", kind: "timeline_update", draft: current });
+  return submitted.ok ? submitted : { ...submitted, saved };
 }
 
 export function submissionFieldIssues(fields: string[]): DraftIssue[] {

@@ -8,7 +8,7 @@ export const timelineLanguages = ["und", "ar", "en", "ku", "fr", "de", "tr", "es
 export type TimelinePayload = {
   body: string;
   original_language: string;
-  source?: Pick<DraftSource, "url" | "publisher" | "source_language">;
+  source?: Pick<DraftSource, "url" | "publisher" | "source_language"> | null;
 };
 
 export type TimelineSubmission = Submission & {
@@ -50,7 +50,7 @@ const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
 const languageCode = (value: string) => value.length <= 63 && /^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/i.test(value);
 
 /** Validate the fields we accept, then rebuild the body so callers cannot set publication or attribution. */
-export function buildTimelinePayload(raw: unknown) {
+export function buildTimelinePayload(raw: unknown, { allowSourceRemoval = false } = {}) {
   const input = isRecord(raw) ? raw : {};
   const issues: TimelineIssue[] = [];
   const body = text(input.body);
@@ -60,7 +60,8 @@ export function buildTimelinePayload(raw: unknown) {
   if (!languageCode(language)) issues.push("original_language");
   const payload: TimelinePayload = { body, original_language: language };
   if (input.source !== undefined) {
-    if (!isRecord(input.source)) issues.push("source");
+    if (input.source === null && allowSourceRemoval) payload.source = null;
+    else if (!isRecord(input.source)) issues.push("source");
     else {
       const url = text(input.source.url);
       const publisher = text(input.source.publisher);
@@ -72,4 +73,17 @@ export function buildTimelinePayload(raw: unknown) {
     }
   }
   return issues.length ? { ok: false as const, issues } : { ok: true as const, payload };
+}
+
+export function timelineRevisionChanges(previous: TimelinePayload, next: TimelinePayload): Partial<TimelinePayload> {
+  const changes: Partial<TimelinePayload> = {};
+  if (previous.body !== next.body) changes.body = next.body;
+  if (previous.original_language !== next.original_language) changes.original_language = next.original_language;
+  if (
+    previous.source?.url !== next.source?.url ||
+    previous.source?.publisher !== next.source?.publisher ||
+    previous.source?.source_language !== next.source?.source_language
+  )
+    changes.source = next.source ?? null;
+  return changes;
 }

@@ -219,6 +219,7 @@ describe("Timeline update tracking", () => {
     expect(html).toContain(update.payload.source.url);
     expect(html).toContain(`href="/en/promises/${target}#updates"`);
     expect(html).not.toContain(en.promise_tracker.record.submit);
+    expect(html).not.toContain(en.promise_tracker.timeline_submission.resubmit);
   });
 
   it("shows private editorial feedback to the owner, not to another account", async () => {
@@ -228,8 +229,19 @@ describe("Timeline update tracking", () => {
       state: "changes_requested",
       review: { outcome: "changes_requested", reason: "Please clarify the date." },
     };
-    fetchMock.mockResolvedValueOnce(ok(rejected));
-    expect(render(await submission())).toContain(rejected.review.reason);
+    fetchMock.mockResolvedValueOnce(ok(rejected)).mockResolvedValueOnce(ok({ community_verified_at: "2026-01-01" }));
+    const editable = render(await submission());
+    expect(editable).toContain(rejected.review.reason);
+    expect(editable).toContain(en.promise_tracker.timeline_submission.resubmit);
+    expect(editable).toContain(update.payload.body);
+    expect(editable).toContain(`value="${update.payload.source.url}"`);
+    fetchMock
+      .mockResolvedValueOnce(ok(rejected))
+      .mockResolvedValueOnce(ok({ community_verified_at: null, id_verification_approved: true }));
+    const readOnly = render(await submission());
+    expect(readOnly).toContain(rejected.review.reason);
+    expect(readOnly).toContain(en.promise_tracker.record.verificationRequired);
+    expect(readOnly).not.toContain(en.promise_tracker.timeline_submission.resubmit);
     fetchMock.mockResolvedValueOnce(ok({ ...rejected, author: { id: target } }));
     await expect(submission()).rejects.toMatchObject({ digest: expect.stringMatching(/;404$/) });
   });

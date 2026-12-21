@@ -3,10 +3,19 @@ import { isPromiseId } from "@/lib/promises/browse";
 import { contributionListHref } from "@/lib/promises/submission-kinds";
 import type { TimelineSubmission } from "@/lib/promises/timeline-contributions";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { panel, quietButton, Sources } from "./presentation";
 import { ReviewFeedback, SubmissionStatus } from "./submission-view";
 
-export function TimelineSubmissionView({ submission }: { submission: TimelineSubmission }) {
+export function TimelineSubmissionView({
+  submission,
+  editor,
+  gate,
+}: {
+  submission: TimelineSubmission;
+  editor?: ReactNode;
+  gate?: ReactNode;
+}) {
   const t = useTranslations("promise_tracker.timeline_submission");
   const record = useTranslations("promise_tracker.record");
   const { payload } = submission;
@@ -18,22 +27,27 @@ export function TimelineSubmissionView({ submission }: { submission: TimelineSub
           {record("mySubmissions")}
         </Link>
       </header>
-      <section className={`${panel} space-y-4`}>
-        <div className="flex flex-wrap items-center gap-3">
-          <SubmissionStatus state={submission.state} />
-          {submission.state === "pending_review" && <p className="text-default-700 text-sm">{t("sent")}</p>}
-        </div>
-        <p lang={payload.original_language} dir="auto" className="break-words whitespace-pre-wrap">
-          {payload.body}
-        </p>
-        {payload.source && <Sources items={[payload.source]} />}
-        <ReviewFeedback submission={submission} />
-        {submission.promise_id && isPromiseId(submission.promise_id) && (
-          <Link href={`/promises/${submission.promise_id}#updates`} prefetch={false} className={quietButton}>
-            {t("openTimeline")}
-          </Link>
-        )}
-      </section>
+      {gate}
+      {editor ? (
+        <section className={`${panel} space-y-4`}>{editor}</section>
+      ) : (
+        <section className={`${panel} space-y-4`}>
+          <div className="flex flex-wrap items-center gap-3">
+            <SubmissionStatus state={submission.state} />
+            {submission.state === "pending_review" && <p className="text-default-700 text-sm">{t("sent")}</p>}
+          </div>
+          <p lang={payload.original_language} dir="auto" className="break-words whitespace-pre-wrap">
+            {payload.body}
+          </p>
+          {payload.source && <Sources items={[payload.source]} />}
+          <ReviewFeedback submission={submission} />
+          {submission.promise_id && isPromiseId(submission.promise_id) && (
+            <Link href={`/promises/${submission.promise_id}#updates`} prefetch={false} className={quietButton}>
+              {t("openTimeline")}
+            </Link>
+          )}
+        </section>
+      )}
     </div>
   );
 }

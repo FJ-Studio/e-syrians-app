@@ -9,11 +9,18 @@ import {
   type DirectoryDraft,
   type DirectoryProposalKind,
 } from "@/lib/promises/directory-contributions";
+import {
+  buildTimelinePayload,
+  isTimelineIssue,
+  isTimelineSubmission,
+  type TimelineSubmission,
+} from "@/lib/promises/timeline-contributions";
 import type { Locale } from "@/lib/types/locale";
 import { NextResponse } from "next/server";
 import { auth } from "../../../../../auth";
 
 const fields = ["original_title", "original_text", "statement_on", "deadline", "sources", "responsibles"];
+const timelineFields = ["body", "original_language", "source"];
 const MAX_BYTES = 512 * 1024;
 const reply = (body: object, status: number) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -38,7 +45,7 @@ export async function POST(request: Request) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return fail(400);
   const { action, id, version, payload, recaptcha_token, kind = "promise" } = raw as Record<string, unknown>;
   if (action !== "save" && action !== "submit") return fail(400);
-  if (kind !== "promise" && !isDirectoryProposalKind(kind)) return fail(400);
+  if (kind !== "promise" && kind !== "timeline_update" && !isDirectoryProposalKind(kind)) return fail(400);
   if (typeof recaptcha_token !== "string" || !recaptcha_token || recaptcha_token.length > 4096) {
     return fail(400, "recaptcha_token_required");
   }
@@ -53,7 +60,7 @@ export async function POST(request: Request) {
       version > 4294967295)
   )
     return fail(400);
-  if (action === "submit" && !existing) return fail(400);
+  if (!existing && (action === "submit" || kind === "timeline_update")) return fail(400);
   if (action === "save" && (!payload || typeof payload !== "object" || Array.isArray(payload))) return fail(400);
 
   const requestedLocale = request.headers.get("Accept-Language");
@@ -64,28 +71,41 @@ export async function POST(request: Request) {
       ? "/promise-submissions"
       : "/promise-directory-submissions";
   let languageMissing = !existing;
+  let timeline: TimelineSubmission | undefined;
   if (typeof id === "string") {
     const entry = await getPromiseSubmission(id, actor.accessToken, locale);
     if (!entry.ok) return fail(entry.status);
     if (!matchesKind(entry.data, kind) || !entry.data.author || entry.data.author.id !== actor.uuid) return fail(404);
     if (entry.data.version !== version) return fail(409, "promise_revision_conflict");
-    if (!isEditableDraft(entry.data)) return fail(409, "promise_invalid_review_transition");
+    if (isTimelineSubmission(entry.data)) {
+      timeline = entry.data;
+      if (timeline.state !== "changes_requested" || (action === "submit" && timeline.submitted_at !== null))
+        return fail(409, "promise_invalid_review_transition");
+    } else if (!isEditableDraft(entry.data)) return fail(409, "promise_invalid_review_transition");
     languageMissing = isDraftDetail(entry.data) && !entry.data.payload.original_language;
   }
-  const allowed: readonly string[] = kind === "promise" ? fields : directoryProposalFields[kind];
+  const allowed: readonly string[] =
+    kind === "promise" ? fields : kind === "timeline_update" ? timelineFields : directoryProposalFields[kind];
+  let changes =
+    action === "save"
+      ? Object.fromEntries(Object.entries(payload as object).filter(([key]) => allowed.includes(key)))
+      : {};
+  if (action === "save" && timeline) {
+    const built = buildTimelinePayload({ ...timeline.payload, ...changes }, { allowSourceRemoval: true });
+    if (!built.ok) return fail(422, undefined, built.issues);
+    changes = Object.fromEntries(Object.entries(built.payload).filter(([key]) => Object.hasOwn(changes, key)));
+  }
   const result = await promisePrivateRequest<unknown>(
     action === "submit" ? `${path}/submit` : path,
     actor.accessToken,
     locale,
     action === "save" && existing ? "PATCH" : "POST",
     {
-      ...(action === "save"
-        ? Object.fromEntries(Object.entries(payload as object).filter(([key]) => allowed.includes(key)))
-        : {}),
+      ...changes,
       ...(action === "save" && kind === "promise" && languageMissing
         ? { original_language: UNDETERMINED_LANGUAGE }
         : {}),
-      ...(action === "save" && kind !== "promise" ? { type: kind } : {}),
+      ...(action === "save" && isDirectoryProposalKind(kind) ? { type: kind } : {}),
       ...(existing ? { expected_version: version } : {}),
       recaptcha_token,
     },
@@ -102,7 +122,7 @@ export async function POST(request: Request) {
     return fail(
       result.status,
       codes.find((code) => code === result.code),
-      result.fields?.filter((field) => allowed.includes(field.split(".")[0])),
+      result.fields?.filter((field) => (timeline ? isTimelineIssue(field) : allowed.includes(field.split(".")[0]))),
     );
   }
   if (!matchesKind(result.data, kind)) return fail(502);
@@ -114,6 +134,13 @@ export async function POST(request: Request) {
   );
 }
 
-function matchesKind(value: unknown, kind: "promise" | DirectoryProposalKind): value is DraftDetail | DirectoryDraft {
-  return kind === "promise" ? isDraftDetail(value) : isDirectoryDraft(value) && value.kind === kind;
+function matchesKind(
+  value: unknown,
+  kind: "promise" | "timeline_update" | DirectoryProposalKind,
+): value is DraftDetail | DirectoryDraft | TimelineSubmission {
+  return kind === "promise"
+    ? isDraftDetail(value)
+    : kind === "timeline_update"
+      ? isTimelineSubmission(value)
+      : isDirectoryDraft(value) && value.kind === kind;
 }

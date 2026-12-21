@@ -4,6 +4,7 @@ import { RetryNotice } from "@/components/promises/presentation";
 import { PromiseRecordForm } from "@/components/promises/record-form";
 import { ContributionGate, PrivateSubmissionSummary, RecordHeading } from "@/components/promises/submission-view";
 import { TimelineSubmissionView } from "@/components/promises/timeline-submission-view";
+import { TimelineUpdateForm } from "@/components/promises/timeline-update-form";
 import { getPromiseDirectoryProfile } from "@/lib/promises/api";
 import { isPromiseId } from "@/lib/promises/browse";
 import {
@@ -41,7 +42,24 @@ export default async function PromiseSubmissionPage({ params }: { params: Promis
     notFound();
 
   if (result?.ok && isDirectoryDraft(result.data)) return directoryContent(result.data);
-  if (result?.ok && isTimelineSubmission(result.data)) return <TimelineSubmissionView submission={result.data} />;
+  if (result?.ok && isTimelineSubmission(result.data)) {
+    const update = result.data;
+    const access =
+      update.state === "changes_requested" && actor?.accessToken
+        ? await getContributionAccess(actor.accessToken, locale)
+        : null;
+    return (
+      <TimelineSubmissionView
+        submission={update}
+        editor={
+          access === "allowed" ? (
+            <TimelineUpdateForm key={`${update.id}:${update.version}`} initial={update} locale={locale} />
+          ) : undefined
+        }
+        gate={access && access !== "allowed" ? <ContributionGate access={access} variant="update" /> : undefined}
+      />
+    );
+  }
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">

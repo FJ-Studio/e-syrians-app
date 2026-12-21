@@ -2,14 +2,18 @@
 
 import { Link } from "@/i18n/routing";
 import { isPromiseId } from "@/lib/promises/browse";
+import { resubmitTimelineUpdate, type DraftReceipt } from "@/lib/promises/contribution-client";
 import { promiseSubmissionHref, UNDETERMINED_LANGUAGE } from "@/lib/promises/contributions";
+import { contributionListHref } from "@/lib/promises/submission-kinds";
 import {
   buildTimelinePayload,
   isTimelineIssue,
   TIMELINE_UPDATE_MAX,
   TIMELINE_UPDATE_MIN,
   timelineLanguages,
+  timelineRevisionChanges,
   type TimelineIssue,
+  type TimelineSubmission,
 } from "@/lib/promises/timeline-contributions";
 import { generateToken } from "@/lib/recaptcha";
 import type { Locale } from "@/lib/types/locale";
@@ -17,7 +21,7 @@ import { Button, Input, Select, SelectItem, Switch, Textarea } from "@heroui/rea
 import { useTranslations } from "next-intl";
 import { useRef, useState, type FormEvent } from "react";
 import { quietButton } from "./presentation";
-import { SubmissionStatus } from "./submission-view";
+import { ReviewFeedback, SubmissionStatus } from "./submission-view";
 
 type ErrorNotice =
   | "checkFields"
@@ -26,17 +30,27 @@ type ErrorNotice =
   | "captchaError"
   | "sessionExpired"
   | "verificationRequired"
+  | "conflict"
+  | "unchanged"
+  | "revisionFailed"
   | "rateLimited";
 
-export function TimelineUpdateForm({ promiseId, locale }: { promiseId: string; locale: Locale }) {
+type Props = { locale: Locale } & (
+  | { promiseId: string; initial?: never }
+  | { promiseId?: never; initial: TimelineSubmission }
+);
+
+export function TimelineUpdateForm({ promiseId, locale, initial }: Props) {
   const t = useTranslations("promise_tracker.timeline_submission");
   const record = useTranslations("promise_tracker.record");
-  const [body, setBody] = useState("");
-  const [language, setLanguage] = useState(UNDETERMINED_LANGUAGE);
-  const [includeSource, setIncludeSource] = useState(false);
-  const [url, setUrl] = useState("");
-  const [publisher, setPublisher] = useState("");
-  const [sourceLanguage, setSourceLanguage] = useState("");
+  const [body, setBody] = useState(initial?.payload.body ?? "");
+  const [language, setLanguage] = useState(initial?.payload.original_language ?? UNDETERMINED_LANGUAGE);
+  const [includeSource, setIncludeSource] = useState(Boolean(initial?.payload.source));
+  const [url, setUrl] = useState(initial?.payload.source?.url ?? "");
+  const [publisher, setPublisher] = useState(initial?.payload.source?.publisher ?? "");
+  const [sourceLanguage, setSourceLanguage] = useState(initial?.payload.source?.source_language ?? "");
+  const [saved, setSaved] = useState(initial?.payload);
+  const [revision, setRevision] = useState<DraftReceipt | undefined>(initial);
   const [issues, setIssues] = useState<TimelineIssue[]>([]);
   const [error, setError] = useState<ErrorNotice>();
   const [busy, setBusy] = useState(false);
@@ -69,6 +83,18 @@ export function TimelineUpdateForm({ promiseId, locale }: { promiseId: string; l
     sending.current = true;
     setBusy(true);
     try {
+      if (revision && saved) {
+        const result = await resubmitTimelineUpdate(locale, revision, timelineRevisionChanges(saved, built.payload));
+        if (result.ok) setSubmission(result.receipt.id);
+        else {
+          if ("saved" in result && result.saved) {
+            setRevision(result.saved);
+            setSaved(built.payload);
+          }
+          explain(result.status, result.code, result.fields, "revisionFailed");
+        }
+        return;
+      }
       const token = await generateToken("promise_timeline_update").catch(() => null);
       if (!token) {
         setError("captchaError");
@@ -90,39 +116,54 @@ export function TimelineUpdateForm({ promiseId, locale }: { promiseId: string; l
         setSubmission(envelope.data.id);
         return;
       }
-      const fields = Array.isArray(envelope?.fields)
-        ? envelope.fields.filter((key: unknown) => typeof key === "string" && isTimelineIssue(key))
-        : [];
-      setIssues(fields);
-      if (envelope?.code === "recaptcha_token_required" || envelope?.code === "recaptcha_verification_failed")
-        setError("captchaError");
-      else if (envelope?.code === "you_are_not_verified") setError("verificationRequired");
-      else if (result.status === 401) setError("sessionExpired");
-      else if (result.status === 429) setError("rateLimited");
-      else if (result.status === 404) setError("unavailable");
-      else setError(fields.length ? "checkFields" : "failed");
+      explain(result.status, envelope?.code, envelope?.fields, "failed");
     } catch {
-      setError("failed");
+      setError(initial ? "revisionFailed" : "failed");
     } finally {
       sending.current = false;
       setBusy(false);
     }
   }
 
+  function explain(status: number, code: unknown, rawFields: unknown, fallback: ErrorNotice) {
+    const fields = Array.isArray(rawFields)
+      ? rawFields.filter((key: unknown) => typeof key === "string" && isTimelineIssue(key))
+      : [];
+    setIssues(fields);
+    if (code === "recaptcha_token_required" || code === "recaptcha_verification_failed") setError("captchaError");
+    else if (code === "you_are_not_verified") setError("verificationRequired");
+    else if (code === "timeline_revision_unchanged") setError("unchanged");
+    else if (status === 409) setError("conflict");
+    else if (status === 401) setError("sessionExpired");
+    else if (status === 429) setError("rateLimited");
+    else if (status === 404) setError("unavailable");
+    else setError(fields.length ? "checkFields" : fallback);
+  }
+
   if (submission)
     return (
       <div className="space-y-3" role="status">
         <SubmissionStatus state="pending_review" />
-        <p className="text-default-700">{t("sent")}</p>
-        <Link href={promiseSubmissionHref(submission)} prefetch={false} className={quietButton}>
-          {t("track")}
+        <p className="text-default-700">{t(initial ? "resubmitted" : "sent")}</p>
+        <Link
+          href={initial ? contributionListHref("timeline_update") : promiseSubmissionHref(submission)}
+          prefetch={false}
+          className={quietButton}
+        >
+          {initial ? record("mySubmissions") : t("track")}
         </Link>
       </div>
     );
 
   return (
     <form onSubmit={submit} noValidate aria-busy={busy} className="space-y-4">
-      <p className="text-default-600 text-sm">{t("help")}</p>
+      {initial && (
+        <>
+          <SubmissionStatus state="changes_requested" />
+          <ReviewFeedback submission={initial} />
+        </>
+      )}
+      <p className="text-default-600 text-sm">{t(initial ? "revisionHelp" : "help")}</p>
       <fieldset disabled={busy} className="space-y-4">
         <Textarea
           isRequired
@@ -193,11 +234,28 @@ export function TimelineUpdateForm({ promiseId, locale }: { promiseId: string; l
       </fieldset>
       {error && (
         <p role="alert" className="text-danger text-sm">
-          {error === "checkFields" || error === "failed" || error === "unavailable" ? t(error) : record(error)}
+          {error === "checkFields" ||
+          error === "failed" ||
+          error === "unavailable" ||
+          error === "revisionFailed" ||
+          error === "unchanged"
+            ? t(error)
+            : record(error)}
         </p>
       )}
+      {error === "conflict" && initial && (
+        <Link
+          href={promiseSubmissionHref(initial.id)}
+          target="_blank"
+          rel="noopener noreferrer"
+          prefetch={false}
+          className={quietButton}
+        >
+          {record("openSavedVersion")}
+        </Link>
+      )}
       <Button type="submit" color="primary" isDisabled={busy} isLoading={busy}>
-        {record("submit")}
+        {initial ? t("resubmit") : record("submit")}
       </Button>
     </form>
   );
@@ -222,7 +280,14 @@ function TimelineLanguage({
 }) {
   const t = useTranslations("promise_tracker.timeline_submission");
   const names = new Intl.DisplayNames(locale, { type: "language" });
-  const options = inherit ? ["inherit", ...timelineLanguages] : timelineLanguages;
+  const options = [...new Set([...(inherit ? ["inherit"] : []), ...timelineLanguages, ...(value ? [value] : [])])];
+  const languageName = (code: string) => {
+    try {
+      return names.of(code) ?? code;
+    } catch {
+      return code;
+    }
+  };
   return (
     <Select
       label={label}
@@ -236,7 +301,7 @@ function TimelineLanguage({
     >
       {options.map((code) => (
         <SelectItem key={code}>
-          {code === "inherit" ? t("sameLanguage") : code === "und" ? t("unspecified") : (names.of(code) ?? code)}
+          {code === "inherit" ? t("sameLanguage") : code === "und" ? t("unspecified") : languageName(code)}
         </SelectItem>
       ))}
     </Select>
