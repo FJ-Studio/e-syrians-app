@@ -2,6 +2,7 @@ import { generateToken } from "@/lib/recaptcha";
 import type { Locale } from "@/lib/types/locale";
 import { isPromiseId } from "./browse";
 import { type DraftIssue, type DraftPayload, type Submission, submissionStates } from "./contributions";
+import type { DirectoryProposalKind, DirectoryProposalPayload } from "./directory-contributions";
 
 export type DraftReceipt = Pick<Submission, "id" | "state" | "version" | "submitted_at" | "updated_at">;
 type WriteResult =
@@ -10,7 +11,14 @@ type WriteResult =
 
 export async function writePromiseDraft(
   locale: Locale,
-  command: { action: "save"; draft?: DraftReceipt; payload: DraftPayload } | { action: "submit"; draft: DraftReceipt },
+  command:
+    | {
+        action: "save";
+        draft?: DraftReceipt;
+        payload: DraftPayload | DirectoryProposalPayload;
+        kind?: DirectoryProposalKind;
+      }
+    | { action: "submit"; draft: DraftReceipt; kind?: DirectoryProposalKind },
 ): Promise<WriteResult> {
   let recaptcha_token: string;
   try {
@@ -25,6 +33,7 @@ export async function writePromiseDraft(
       headers: { "Content-Type": "application/json", "Accept-Language": locale },
       body: JSON.stringify({
         action,
+        ...(command.kind ? { kind: command.kind } : {}),
         ...(draft ? { id: draft.id, version: draft.version } : {}),
         ...(action === "save" ? { payload: command.payload } : {}),
         recaptcha_token,

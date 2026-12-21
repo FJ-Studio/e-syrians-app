@@ -4,6 +4,7 @@ import { Link } from "@/i18n/routing";
 import type { DirectoryEntry } from "@/lib/promises/api";
 import { MAX_PROMISE_ITEMS, type DraftResponsibility } from "@/lib/promises/contributions";
 import { directoryKinds, directoryProfileHref, type DirectoryKind } from "@/lib/promises/directory";
+import { directoryProposalHref } from "@/lib/promises/directory-contributions";
 import type { Locale } from "@/lib/types/locale";
 import { Autocomplete, AutocompleteItem, Button, Chip, Select, SelectItem } from "@heroui/react";
 import { useTranslations } from "next-intl";
@@ -182,6 +183,17 @@ export function PromisePartyPicker({
           )}
         </Autocomplete>
       </div>
+      {!disabled && (
+        <Link
+          href={directoryProposalHref(search.kind === "officials" ? "official" : "institution")}
+          target="_blank"
+          rel="noopener noreferrer"
+          prefetch={false}
+          className="text-primary inline-flex text-sm font-medium hover:underline"
+        >
+          {t("directory_proposals.missingEntry")}
+        </Link>
+      )}
       {error && !disabled && (
         <div className="flex items-center gap-2">
           <p role="alert" className="text-default-700 text-sm">

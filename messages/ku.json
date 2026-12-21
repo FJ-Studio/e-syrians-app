@@ -1766,6 +1766,36 @@
     }
   },
   "promise_tracker": {
+    "directory_proposals": {
+      "actions": {
+        "official": "Berpirseki pêşniyar bike",
+        "institution": "Saziyekê pêşniyar bike",
+        "office_term": "Demeke wezîfeyê pêşniyar bike"
+      },
+      "kinds": { "promise": "Soz", "official": "Berpirs", "institution": "Sazî", "office_term": "Demên wezîfeyê" },
+      "filter": "Cureyê beşdariyê",
+      "submission": "Beşdariya di rêberê de",
+      "intro": "Pêşnivîsa xwe bi taybetî tomar bike, paşê ji bo nirxandinê bişîne. Tenê piştî pejirandinê di rêberê de xuya dibe.",
+      "officialName": "Navê berpirs",
+      "institutionName": "Navê saziyê",
+      "role": "Navê wezîfeyê",
+      "language": "Zimanê nav an sernavê",
+      "unspecifiedLanguage": "Nediyar",
+      "termHelp": "Berpirs û saziyekê ku jixwe di rêberê de hene hilbijêre.",
+      "changeParty": "Biguherîne: {party}",
+      "start": "Dîroka destpêkê (bijarte)",
+      "end": "Dîroka dawiyê (bijarte)",
+      "endError": "Dîroka dawiyê nikare berî dîroka destpêkê be.",
+      "required": "Ev qad pêwîst e.",
+      "checkFields": "Qadên nîşankirî kontrol bike û dîsa biceribîne.",
+      "openSaved": "Beşdariya tomarkirî veke",
+      "viewEntry": "Di rêberê de bibîne",
+      "submitted": "Ji bo nirxandinê hate şandin. Hîn ne giştî ye.",
+      "submitFailed": "Beşdarî ji bo nirxandinê nehat şandin. Pêşnivîsa te hîn tomarkirî ye.",
+      "signInRequired": "Ji bo pêşniyarekê di rêberê de têkeve",
+      "noSubmissions": "Te hê ji vî cureyî beşdarî neşandiye.",
+      "missingEntry": "Navê rast nebû? Pêşniyar bike (di hilpekîna nû de vedibe)"
+    },
     "record": {
       "title": "Sozekê tomar bike",
       "privateSubmission": "Soza te ya şandî",

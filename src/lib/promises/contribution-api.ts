@@ -1,7 +1,10 @@
 import { isCommunityVerified, type CommunityVerificationStatus } from "@/lib/community-verification";
 import type { Locale } from "@/lib/types/locale";
-import type { Page } from "./api";
+import { getPromiseDirectoryProfile, type Page } from "./api";
+import { isPromiseId } from "./browse";
 import type { DraftDetail, Submission } from "./contributions";
+import type { DirectoryKind } from "./directory";
+import type { ContributionKind, DirectoryDraft } from "./directory-contributions";
 
 type Failure = { status: number; code?: string; fields?: string[] };
 export type PrivateResult<T> = { ok: true; status: number; data: T } | ({ ok: false } & Failure);
@@ -57,15 +60,27 @@ export async function promisePrivateRequest<T>(
   }
 }
 
-export const getMyPromiseSubmissions = (token: string, locale: Locale, page: number) =>
+export const getMyPromiseSubmissions = (
+  token: string,
+  locale: Locale,
+  page: number,
+  kind: ContributionKind = "promise",
+) =>
   promisePrivateRequest<Page<Submission, "contributions">>(
-    `/users/promise-contributions?kind=promise&page=${page}&per_page=12`,
+    `/users/promise-contributions?kind=${kind}&page=${page}&per_page=12`,
     token,
     locale,
   );
 
 export const getPromiseSubmission = (id: string, token: string, locale: Locale) =>
-  promisePrivateRequest<DraftDetail>(`/promise-contributions/${id}`, token, locale);
+  promisePrivateRequest<DraftDetail | DirectoryDraft>(`/promise-contributions/${id}`, token, locale);
+
+export async function getDirectoryProposalParty(kind: DirectoryKind, id: unknown, locale: Locale) {
+  if (typeof id !== "string" || !isPromiseId(id)) return undefined;
+  const profile = await getPromiseDirectoryProfile(kind, id, locale, 1);
+  if (profile.kind !== "ok") return undefined;
+  return { id, name: profile.data.name, language: profile.data.language };
+}
 
 type PromiseContributor = CommunityVerificationStatus & { roles?: string[] };
 export async function getContributionAccess(token: string, locale: Locale) {

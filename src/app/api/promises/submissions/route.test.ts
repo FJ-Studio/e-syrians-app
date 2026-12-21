@@ -125,3 +125,70 @@ describe("promise contribution proxy", () => {
     });
   });
 });
+
+describe("directory proposal drafts", () => {
+  const official = { type: "official", name: "Fictional official", language: "en" };
+  const institution = { type: "institution", name: "Fictional library", language: "en" };
+  const term = {
+    type: "office_term",
+    role: "Director",
+    language: "en",
+    official_id: id,
+    institution_id: actor.uuid,
+    starts_on: "2025-01-01",
+    ends_on: null,
+  };
+
+  it.each([official, institution, term])("creates a private $type draft with a bounded payload", async (payload) => {
+    fetchMock.mockResolvedValueOnce(ok({ ...draft, kind: payload.type, payload }, 201));
+    const response = await write({
+      ...body,
+      kind: payload.type,
+      payload: { ...payload, type: "assessment", original_title: "Unrelated", state: "approved", ref: "private-ref" },
+    });
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ data: { id, state: "draft" } });
+    expect(fetchMock.mock.calls[0][0]).toBe(`${api}/promise-directory-submissions`);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      ...payload,
+      recaptcha_token: "fixture-captcha",
+    });
+  });
+
+  it("updates an office-term draft and submits only the saved revision for approval", async () => {
+    const current = { ...draft, kind: "office_term", payload: term };
+    const revised = { ...current, version: 3, payload: { ...term, ends_on: "2026-01-01" } };
+    fetchMock
+      .mockResolvedValueOnce(ok(current))
+      .mockResolvedValueOnce(ok(revised))
+      .mockResolvedValueOnce(ok(revised))
+      .mockResolvedValueOnce(ok({ ...revised, state: "pending_review" }));
+    expect(
+      (await write({ ...body, kind: "office_term", id, version: 2, payload: { ends_on: "2026-01-01" } })).status,
+    ).toBe(200);
+    const response = await write({ ...body, kind: "office_term", action: "submit", id, version: 3 });
+    expect(await response.json()).toMatchObject({ data: { state: "pending_review", version: 3 } });
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({
+      type: "office_term",
+      ends_on: "2026-01-01",
+      expected_version: 2,
+      recaptcha_token: "fixture-captcha",
+    });
+    expect(fetchMock.mock.calls[3][0]).toBe(`${api}/promise-contributions/${id}/submit`);
+    expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toEqual({
+      expected_version: 3,
+      recaptcha_token: "fixture-captcha",
+    });
+  });
+
+  it.each([
+    [{ kind: "institution", payload: institution }, 404],
+    [{ author: { id } }, 404],
+    [{ version: 3 }, 409],
+    [{ state: "pending_review" }, 409],
+  ])("does not edit a mismatched, unowned, stale, or locked directory draft (%o)", async (changes, status) => {
+    fetchMock.mockResolvedValueOnce(ok({ ...draft, kind: "official", payload: official, ...changes }));
+    expect((await write({ ...body, kind: "official", id, version: 2, payload: official })).status).toBe(status);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

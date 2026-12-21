@@ -8,6 +8,7 @@ import {
   directoryProfileHref,
   type DirectorySearch,
 } from "@/lib/promises/directory";
+import { directoryProposalHref } from "@/lib/promises/directory-contributions";
 import type { Locale } from "@/lib/types/locale";
 import { useLocale, useTranslations } from "next-intl";
 import { control, Pager, primaryButton, PromiseIcon, quietButton, RetryNotice, surface } from "./presentation";
@@ -24,12 +25,18 @@ export function PromiseDirectory({
   const t = useTranslations("promise_tracker");
   const label = t(search.kind === "officials" ? "searchOfficials" : "searchInstitutions");
   const icon = search.kind === "officials" ? "user" : "institution";
+  const proposal = search.kind === "officials" ? "official" : "institution";
 
   return (
     <div className="space-y-5">
-      <header className="space-y-2">
-        <h1 className="text-foreground text-2xl font-bold sm:text-3xl">{t("directory")}</h1>
-        <p className="text-default-600 max-w-2xl text-sm sm:text-base">{t("directoryIntro")}</p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-2">
+          <h1 className="text-foreground text-2xl font-bold sm:text-3xl">{t("directory")}</h1>
+          <p className="text-default-600 max-w-2xl text-sm sm:text-base">{t("directoryIntro")}</p>
+        </div>
+        <Link href={directoryProposalHref(proposal)} prefetch={false} className={primaryButton}>
+          {t(`directory_proposals.actions.${proposal}`)}
+        </Link>
       </header>
       <div className="flex flex-wrap gap-3">
         <nav aria-label={t("directory")} className="bg-default-100 rounded-medium flex w-full gap-1 p-1 sm:w-auto">
@@ -172,12 +179,21 @@ export function PromiseDirectoryProfile({
             </Link>
           </header>
           <section aria-labelledby="directory-terms" className={`${surface} shadow-small`}>
-            <h2
-              id="directory-terms"
-              className="text-foreground border-default-200 border-b px-4 py-3 text-lg font-semibold sm:px-6"
-            >
-              {t(official ? "directoryPositions" : "directoryOfficeholders")}
-            </h2>
+            <div className="border-default-200 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-6">
+              <h2 id="directory-terms" className="text-foreground text-lg font-semibold">
+                {t(official ? "directoryPositions" : "directoryOfficeholders")}
+              </h2>
+              <Link
+                href={directoryProposalHref(
+                  "office_term",
+                  official ? { official: profile.id } : { institution: profile.id },
+                )}
+                prefetch={false}
+                className={quietButton}
+              >
+                {t("directory_proposals.actions.office_term")}
+              </Link>
+            </div>
             {profile.office_terms.length ? (
               <ul className="divide-default-200 divide-y">
                 {profile.office_terms.map((term) => (

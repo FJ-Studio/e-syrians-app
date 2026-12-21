@@ -1,7 +1,14 @@
 import { LOCALES } from "@/lib/constants/misc";
 import { isPromiseId } from "@/lib/promises/browse";
 import { getPromiseSubmission, promisePrivateRequest } from "@/lib/promises/contribution-api";
-import { isDraftDetail, isEditableDraft, UNDETERMINED_LANGUAGE } from "@/lib/promises/contributions";
+import { isDraftDetail, isEditableDraft, UNDETERMINED_LANGUAGE, type DraftDetail } from "@/lib/promises/contributions";
+import {
+  directoryProposalFields,
+  isDirectoryDraft,
+  isDirectoryProposalKind,
+  type ContributionKind,
+  type DirectoryDraft,
+} from "@/lib/promises/directory-contributions";
 import type { Locale } from "@/lib/types/locale";
 import { NextResponse } from "next/server";
 import { auth } from "../../../../../auth";
@@ -29,8 +36,9 @@ export async function POST(request: Request) {
     return fail(400);
   }
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return fail(400);
-  const { action, id, version, payload, recaptcha_token } = raw as Record<string, unknown>;
+  const { action, id, version, payload, recaptcha_token, kind = "promise" } = raw as Record<string, unknown>;
   if (action !== "save" && action !== "submit") return fail(400);
+  if (kind !== "promise" && !isDirectoryProposalKind(kind)) return fail(400);
   if (typeof recaptcha_token !== "string" || !recaptcha_token || recaptcha_token.length > 4096) {
     return fail(400, "recaptcha_token_required");
   }
@@ -50,16 +58,21 @@ export async function POST(request: Request) {
 
   const requestedLocale = request.headers.get("Accept-Language");
   const locale = LOCALES.includes(requestedLocale as Locale) ? (requestedLocale as Locale) : "ar";
-  const path = existing ? `/promise-contributions/${id}` : "/promise-submissions";
+  const path = existing
+    ? `/promise-contributions/${id}`
+    : kind === "promise"
+      ? "/promise-submissions"
+      : "/promise-directory-submissions";
   let languageMissing = !existing;
   if (typeof id === "string") {
     const entry = await getPromiseSubmission(id, actor.accessToken, locale);
     if (!entry.ok) return fail(entry.status);
-    if (!isDraftDetail(entry.data) || !entry.data.author || entry.data.author.id !== actor.uuid) return fail(404);
+    if (!matchesKind(entry.data, kind) || !entry.data.author || entry.data.author.id !== actor.uuid) return fail(404);
     if (entry.data.version !== version) return fail(409, "promise_revision_conflict");
     if (!isEditableDraft(entry.data)) return fail(409, "promise_invalid_review_transition");
-    languageMissing = !entry.data.payload.original_language;
+    languageMissing = isDraftDetail(entry.data) && !entry.data.payload.original_language;
   }
+  const allowed: readonly string[] = kind === "promise" ? fields : directoryProposalFields[kind];
   const result = await promisePrivateRequest<unknown>(
     action === "submit" ? `${path}/submit` : path,
     actor.accessToken,
@@ -67,9 +80,12 @@ export async function POST(request: Request) {
     action === "save" && existing ? "PATCH" : "POST",
     {
       ...(action === "save"
-        ? Object.fromEntries(Object.entries(payload as object).filter(([key]) => fields.includes(key)))
+        ? Object.fromEntries(Object.entries(payload as object).filter(([key]) => allowed.includes(key)))
         : {}),
-      ...(action === "save" && languageMissing ? { original_language: UNDETERMINED_LANGUAGE } : {}),
+      ...(action === "save" && kind === "promise" && languageMissing
+        ? { original_language: UNDETERMINED_LANGUAGE }
+        : {}),
+      ...(action === "save" && kind !== "promise" ? { type: kind } : {}),
       ...(existing ? { expected_version: version } : {}),
       recaptcha_token,
     },
@@ -86,14 +102,18 @@ export async function POST(request: Request) {
     return fail(
       result.status,
       codes.find((code) => code === result.code),
-      result.fields,
+      result.fields?.filter((field) => allowed.includes(field.split(".")[0])),
     );
   }
-  if (!isDraftDetail(result.data)) return fail(502);
+  if (!matchesKind(result.data, kind)) return fail(502);
   const { id: savedId, state, version: savedVersion, submitted_at, updated_at } = result.data;
   if ((existing && savedId !== id) || (action === "submit" && state !== "pending_review")) return fail(502);
   return reply(
     { success: true, data: { id: savedId, state, version: savedVersion, submitted_at, updated_at } },
     result.status,
   );
+}
+
+function matchesKind(value: unknown, kind: ContributionKind): value is DraftDetail | DirectoryDraft {
+  return kind === "promise" ? isDraftDetail(value) : isDirectoryDraft(value) && value.kind === kind;
 }

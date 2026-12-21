@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../../../../messages/en.json";
+import DirectoryProposalPage from "../directory/propose/[kind]/page";
 import PromiseSubmissionPage from "../submissions/[id]/page";
 import RecordPromisePage from "./page";
 
@@ -97,5 +98,76 @@ describe("Record a promise access", () => {
     authMock.mockResolvedValue({ user: { ...actor, roles: ["admin"] } });
     fetchMock.mockResolvedValue(ok({ ...privateDraft, author: { id: "82cf1a1d-2870-46a1-9d4a-d18c9382c511" } }));
     await expect(submission()).rejects.toMatchObject({ digest: expect.stringMatching(/;404$/) });
+  });
+});
+
+describe("Directory proposal access and draft recovery", () => {
+  const proposal = async (kind: string, searchParams = {}) =>
+    render(
+      await DirectoryProposalPage({
+        params: Promise.resolve({ locale: "en", kind }),
+        searchParams: Promise.resolve(searchParams),
+      }),
+    );
+
+  it("shows the sign-in gate and does not use a prefill reference for a guest", async () => {
+    authMock.mockResolvedValue(null);
+    const html = await proposal("office-term", { official: id });
+    expect(html).toContain(en.promise_tracker.directory_proposals.signInRequired);
+    expect(html).not.toContain(en.promise_tracker.directory_proposals.role);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not offer a contribution form to a member with ID verification only", async () => {
+    authMock.mockResolvedValue({ user: actor });
+    fetchMock.mockResolvedValue(ok({ community_verified_at: null, id_verification_approved: true }));
+    const html = await proposal("institution");
+    expect(html).toContain(en.promise_tracker.record.verificationRequired);
+    expect(html).not.toContain(en.promise_tracker.directory_proposals.institutionName);
+  });
+
+  it.each([
+    ["official", "officialName"],
+    ["institution", "institutionName"],
+    ["office-term", "role"],
+  ] as const)("renders the %s form to a community-verified member", async (kind, field) => {
+    authMock.mockResolvedValue({ user: actor });
+    fetchMock.mockResolvedValue(ok({ community_verified_at: "2026-01-01" }));
+    const html = await proposal(kind);
+    expect(html).toContain(en.promise_tracker.directory_proposals[field]);
+    expect(html).toContain(en.promise_tracker.record.save);
+    expect(html).toContain(en.promise_tracker.record.submit);
+    expect(html).toContain('data-intent="save"');
+    expect(html).toContain('data-intent="submit"');
+  });
+
+  it("prefills an approved official on the office term form and includes optional dates", async () => {
+    authMock.mockResolvedValue({ user: actor });
+    fetchMock
+      .mockResolvedValueOnce(ok({ community_verified_at: "2026-01-01" }))
+      .mockResolvedValueOnce(ok({ id, name: "Fictional official", language: "en" }));
+    const html = await proposal("office-term", { official: id });
+    expect(html).toContain("Fictional official");
+    expect(html).toContain(en.promise_tracker.directory_proposals.start);
+    expect(html).toContain(en.promise_tracker.directory_proposals.end);
+    expect(new URL(String(fetchMock.mock.calls[1][0])).pathname).toBe(`/promises/officials/${id}`);
+  });
+
+  it("reopens an owned directory draft and locks a submission that is already in review", async () => {
+    authMock.mockResolvedValue({ user: actor });
+    const draft = {
+      ...privateDraft,
+      kind: "institution",
+      state: "draft",
+      payload: { type: "institution", name: "Fictional library", language: "en" },
+    };
+    fetchMock.mockResolvedValueOnce(ok(draft)).mockResolvedValueOnce(ok({ community_verified_at: "2026-01-01" }));
+    const html = render(await submission());
+    expect(html).toContain("Fictional library");
+    expect(html).toContain(en.promise_tracker.record.save);
+    fetchMock.mockResolvedValueOnce(ok({ ...draft, state: "pending_review" }));
+    const pending = render(await submission());
+    expect(pending).toContain(en.promise_tracker.directory_proposals.submitted);
+    expect(pending).not.toContain(en.promise_tracker.record.save);
   });
 });

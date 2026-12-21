@@ -1,11 +1,18 @@
+import { DirectoryProposalForm } from "@/components/promises/directory-proposal-form";
+import { DirectoryProposalHeading, DirectorySubmissionSummary } from "@/components/promises/directory-submission-view";
 import { RetryNotice } from "@/components/promises/presentation";
 import { PromiseRecordForm } from "@/components/promises/record-form";
 import { ContributionGate, PrivateSubmissionSummary, RecordHeading } from "@/components/promises/submission-view";
 import { getPromiseDirectoryProfile } from "@/lib/promises/api";
 import { isPromiseId } from "@/lib/promises/browse";
-import { getContributionAccess, getPromiseSubmission } from "@/lib/promises/contribution-api";
+import {
+  getContributionAccess,
+  getDirectoryProposalParty,
+  getPromiseSubmission,
+} from "@/lib/promises/contribution-api";
 import { isDraftDetail, isEditableDraft } from "@/lib/promises/contributions";
 import type { DirectoryKind } from "@/lib/promises/directory";
+import { isDirectoryDraft, type DirectoryDraft } from "@/lib/promises/directory-contributions";
 import type { Locale } from "@/lib/types/locale";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -13,7 +20,7 @@ import { auth } from "../../../../../../auth";
 
 export async function generateMetadata() {
   const t = await getTranslations("promise_tracker.record");
-  return { title: t("privateSubmission"), robots: { index: false, follow: false } };
+  return { title: t("mySubmissions"), robots: { index: false, follow: false } };
 }
 
 export default async function PromiseSubmissionPage({ params }: { params: Promise<{ locale: Locale; id: string }> }) {
@@ -24,9 +31,14 @@ export default async function PromiseSubmissionPage({ params }: { params: Promis
   if (
     result &&
     ((!result.ok && result.status === 404) ||
-      (result.ok && (!isDraftDetail(result.data) || !result.data.author || result.data.author.id !== actor?.uuid)))
+      (result.ok &&
+        ((!isDraftDetail(result.data) && !isDirectoryDraft(result.data)) ||
+          !result.data.author ||
+          result.data.author.id !== actor?.uuid)))
   )
     notFound();
+
+  if (result?.ok && isDirectoryDraft(result.data)) return directoryContent(result.data);
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -39,6 +51,7 @@ export default async function PromiseSubmissionPage({ params }: { params: Promis
     if (!result || (!result.ok && result.status === 401)) return <ContributionGate access="guest" />;
     if (!result.ok) return <RetryNotice />;
     const draft = result.data;
+    if (!isDraftDetail(draft)) notFound();
     if (!isEditableDraft(draft) || !actor?.accessToken) return <PrivateSubmissionSummary submission={draft} />;
     const access = await getContributionAccess(actor.accessToken, locale);
     if (access !== "allowed")
@@ -62,5 +75,37 @@ export default async function PromiseSubmissionPage({ params }: { params: Promis
       }),
     );
     return <PromiseRecordForm locale={locale} initial={draft} parties={parties.filter((party) => party !== null)} />;
+  }
+
+  async function directoryContent(draft: DirectoryDraft) {
+    const [official, institution] =
+      draft.kind === "office_term"
+        ? await Promise.all([
+            getDirectoryProposalParty("officials", draft.payload.official_id, locale),
+            getDirectoryProposalParty("institutions", draft.payload.institution_id, locale),
+          ])
+        : [];
+    const access =
+      isEditableDraft(draft) && actor?.accessToken ? await getContributionAccess(actor.accessToken, locale) : null;
+    return (
+      <div className="mx-auto max-w-3xl space-y-5">
+        <DirectoryProposalHeading kind={draft.kind} edit official={official} institution={institution} />
+        {access === "allowed" ? (
+          <DirectoryProposalForm
+            key={draft.id}
+            locale={locale}
+            kind={draft.kind}
+            initial={draft}
+            official={official}
+            institution={institution}
+          />
+        ) : (
+          <>
+            {access && <ContributionGate access={access} directory />}
+            <DirectorySubmissionSummary submission={draft} official={official} institution={institution} />
+          </>
+        )}
+      </div>
+    );
   }
 }

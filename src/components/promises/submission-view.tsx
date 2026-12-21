@@ -8,16 +8,30 @@ import {
   type DraftDetail,
   type Submission,
 } from "@/lib/promises/contributions";
+import {
+  contributionListHref,
+  directoryProposalKinds,
+  type ContributionKind,
+} from "@/lib/promises/directory-contributions";
 import { useLocale, useTranslations } from "next-intl";
 import { Pager, panel, primaryButton, quietButton, RetryNotice } from "./presentation";
 
-export function ContributionGate({ access }: { access: "guest" | "unavailable" | "unverified" }) {
+export function ContributionGate({
+  access,
+  directory = false,
+}: {
+  access: "guest" | "unavailable" | "unverified";
+  directory?: boolean;
+}) {
   const t = useTranslations("promise_tracker.record");
+  const d = useTranslations("promise_tracker.directory_proposals");
   if (access === "unavailable") return <RetryNotice />;
   return (
     <section className={`${panel} space-y-3`}>
       <h2 className="text-foreground font-semibold">
-        {t(access === "guest" ? "signInRequired" : "verificationRequired")}
+        {access === "guest" && directory
+          ? d("signInRequired")
+          : t(access === "guest" ? "signInRequired" : "verificationRequired")}
       </h2>
       <p className="text-default-600">{t(access === "guest" ? "guestHelp" : "verificationHelp")}</p>
       <Link href={access === "guest" ? "/auth/sign-in" : "/account/verifications"} className={primaryButton}>
@@ -47,8 +61,34 @@ export function SubmissionStatus({ state }: { state: Submission["state"] }) {
   return <span className="bg-primary/10 text-primary rounded-full px-2.5 py-1 text-sm font-medium">{t(state)}</span>;
 }
 
-export function SubmissionList({ page }: { page: Page<Submission, "contributions"> }) {
+export function SubmissionKinds({ selected }: { selected: ContributionKind }) {
+  const t = useTranslations("promise_tracker.directory_proposals");
+  return (
+    <nav aria-label={t("filter")} className="flex flex-wrap gap-2">
+      {(["promise", ...directoryProposalKinds] as const).map((kind) => (
+        <Link
+          key={kind}
+          href={contributionListHref(kind)}
+          prefetch={false}
+          aria-current={kind === selected ? "page" : undefined}
+          className={kind === selected ? primaryButton : quietButton}
+        >
+          {t(`kinds.${kind}`)}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export function SubmissionList({
+  page,
+  kind = "promise",
+}: {
+  page: Page<Submission, "contributions">;
+  kind?: ContributionKind;
+}) {
   const t = useTranslations("promise_tracker.record");
+  const d = useTranslations("promise_tracker.directory_proposals");
   const locale = useLocale();
   return (
     <section className={`${panel} space-y-4`}>
@@ -75,13 +115,11 @@ export function SubmissionList({ page }: { page: Page<Submission, "contributions
           ))}
         </ul>
       ) : (
-        <p className="text-default-600">{t(page.total ? "emptyPage" : "noSubmissions")}</p>
+        <p className="text-default-600">
+          {kind !== "promise" && !page.total ? d("noSubmissions") : t(page.total ? "emptyPage" : "noSubmissions")}
+        </p>
       )}
-      <Pager
-        current={page.current_page}
-        last={page.last_page}
-        href={(page) => `${MY_PROMISE_SUBMISSIONS}?page=${page}`}
-      />
+      <Pager current={page.current_page} last={page.last_page} href={(page) => contributionListHref(kind, page)} />
     </section>
   );
 }
@@ -138,7 +176,7 @@ export function PrivateSubmissionSummary({ submission }: { submission: DraftDeta
   );
 }
 
-export function ReviewFeedback({ submission }: { submission: DraftDetail }) {
+export function ReviewFeedback({ submission }: { submission: Pick<DraftDetail, "state" | "review"> }) {
   const t = useTranslations("promise_tracker.record");
   if (!submission.review?.reason || !["changes_requested", "rejected"].includes(submission.state)) return null;
   return (

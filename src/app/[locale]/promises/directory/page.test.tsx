@@ -99,6 +99,7 @@ describe("public directory listing", () => {
     expect(html).toContain(`href="/ar/promises/directory?q=${q}"`);
     expect(html).toContain(`href="/ar/promises/directory?kind=institutions&amp;q=${q}"`);
     expect(html).toContain(`<bdi lang="ar" class="min-w-0 flex-1">${official.name}</bdi>`);
+    expect(html).toContain('href="/ar/promises/directory/propose/official"');
     expect(html).not.toContain(api);
   });
 
@@ -113,6 +114,7 @@ describe("public directory listing", () => {
     expect(html).toMatch(/<input[^>]*type="hidden"[^>]*name="kind"[^>]*value="institutions"/);
     expect(html).toContain(ku.promise_tracker.searchInstitutions);
     expect(html).toContain(`href="/ku/promises/directory/institutions/${institution.id}?q=library"`);
+    expect(html).toContain('href="/ku/promises/directory/propose/institution"');
   });
 
   it("shows a no-match state after a successful empty search", async () => {
@@ -150,6 +152,7 @@ describe("public directory profiles", () => {
     expect(html).toContain(`href="/ar/promises/directory/institutions/${institution.id}"`);
     expect(html).toContain('href="/ar/promises/directory?q=Salma&amp;page=2"');
     expect(html).toContain(`href="/ar/promises?view=list&amp;official_id=${official.id}"`);
+    expect(html).toContain(`href="/ar/promises/directory/propose/office-term?official=${official.id}"`);
   });
 
   it("lists officeholders on an institution profile and keeps profile pagination distinct from directory pagination", async () => {
@@ -178,6 +181,7 @@ describe("public directory profiles", () => {
       `href="/en/promises/directory/institutions/${institution.id}?q=library&amp;directoryPage=4&amp;page=3"`,
     );
     expect(html).toContain(`href="/en/promises?view=list&amp;institution_id=${institution.id}"`);
+    expect(html).toContain(`href="/en/promises/directory/propose/office-term?institution=${institution.id}"`);
   });
 
   it("shows a profile with no published terms", async () => {

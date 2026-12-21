@@ -1,7 +1,13 @@
 import { RetryNotice } from "@/components/promises/presentation";
-import { ContributionGate, RecordPromiseLink, SubmissionList } from "@/components/promises/submission-view";
+import {
+  ContributionGate,
+  RecordPromiseLink,
+  SubmissionKinds,
+  SubmissionList,
+} from "@/components/promises/submission-view";
 import { pageNumber, type SearchParams } from "@/lib/promises/browse";
 import { getMyPromiseSubmissions } from "@/lib/promises/contribution-api";
+import { parseContributionKind } from "@/lib/promises/directory-contributions";
 import type { Locale } from "@/lib/types/locale";
 import { getTranslations } from "next-intl/server";
 import { auth } from "../../../../../auth";
@@ -25,7 +31,8 @@ export default async function MyPromiseSubmissions({
     getTranslations("promise_tracker.record"),
   ]);
   const token = session?.user?.accessToken;
-  const result = token ? await getMyPromiseSubmissions(token, locale, pageNumber(raw.page)) : null;
+  const kind = parseContributionKind(raw.kind);
+  const result = token ? await getMyPromiseSubmissions(token, locale, pageNumber(raw.page), kind) : null;
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -33,9 +40,12 @@ export default async function MyPromiseSubmissions({
         <RecordPromiseLink />
       </header>
       {!result || (!result.ok && result.status === 401) ? (
-        <ContributionGate access="guest" />
+        <ContributionGate access="guest" directory={kind !== "promise"} />
       ) : result.ok ? (
-        <SubmissionList page={result.data} />
+        <>
+          <SubmissionKinds selected={kind} />
+          <SubmissionList page={result.data} kind={kind} />
+        </>
       ) : (
         <RetryNotice />
       )}

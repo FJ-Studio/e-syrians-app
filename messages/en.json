@@ -1763,6 +1763,41 @@
     }
   },
   "promise_tracker": {
+    "directory_proposals": {
+      "actions": {
+        "official": "Suggest an official",
+        "institution": "Suggest an institution",
+        "office_term": "Suggest an office term"
+      },
+      "kinds": {
+        "promise": "Promises",
+        "official": "Officials",
+        "institution": "Institutions",
+        "office_term": "Office terms"
+      },
+      "filter": "Submission type",
+      "submission": "Directory submission",
+      "intro": "Save a private draft, then submit it for review. It will appear in the directory only after approval.",
+      "officialName": "Official’s name",
+      "institutionName": "Institution name",
+      "role": "Position title",
+      "language": "Language of this entry",
+      "unspecifiedLanguage": "Unspecified",
+      "termHelp": "Select an official and an institution that are already in the directory.",
+      "changeParty": "Change: {party}",
+      "start": "Start date (optional)",
+      "end": "End date (optional)",
+      "endError": "The end date can’t be before the start date.",
+      "required": "This field is required.",
+      "checkFields": "Check the highlighted fields and try again.",
+      "openSaved": "Open saved submission",
+      "viewEntry": "View in directory",
+      "submitted": "Sent for review. This entry is not public yet.",
+      "submitFailed": "Couldn’t send this entry for review. Your saved draft is still available.",
+      "signInRequired": "Sign in to suggest a directory entry",
+      "noSubmissions": "You haven’t made any submissions of this type yet.",
+      "missingEntry": "Can’t find the right entry? Suggest one (opens in a new tab)"
+    },
     "record": {
       "title": "Record a promise",
       "privateSubmission": "Promise submission",
