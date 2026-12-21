@@ -32,6 +32,7 @@ import {
   RetryNotice,
   surface,
 } from "./presentation";
+import { RecordPromiseLink } from "./submission-view";
 
 type Directory = {
   options: ApiResult<PromiseOptions>;
@@ -89,7 +90,10 @@ export function PromiseBrowse({
           <h1 className="text-foreground text-2xl font-bold sm:text-3xl">{t("title")}</h1>
           <p className="text-default-600 mt-2 max-w-3xl text-sm leading-relaxed sm:text-base">{t("intro")}</p>
         </div>
-        <Filters key={returnQuery} browse={browse} locale={locale} {...directory} />
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Filters key={returnQuery} browse={browse} locale={locale} {...directory} />
+          <RecordPromiseLink />
+        </div>
       </div>
 
       <div className="relative flex flex-wrap items-center gap-2 sm:gap-3">

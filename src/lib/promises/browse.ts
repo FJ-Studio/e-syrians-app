@@ -33,7 +33,7 @@ export function pageNumber(value: SearchParams[string]): number {
   return /^\d{1,5}$/.test(raw) ? Math.max(1, Math.min(10_000, Number(raw))) : 1;
 }
 
-function isDay(value: string) {
+export function isDay(value: string) {
   return DAY.test(value) && !Number.isNaN(utc(value).valueOf()) && civil(utc(value)) === value;
 }
 
