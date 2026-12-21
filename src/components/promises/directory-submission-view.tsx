@@ -2,11 +2,8 @@ import { Link } from "@/i18n/routing";
 import type { DirectoryEntry } from "@/lib/promises/api";
 import { formatCivil, isPromiseId } from "@/lib/promises/browse";
 import { directoryHref, directoryProfileHref } from "@/lib/promises/directory";
-import {
-  contributionListHref,
-  type DirectoryDraft,
-  type DirectoryProposalKind,
-} from "@/lib/promises/directory-contributions";
+import { type DirectoryDraft, type DirectoryProposalKind } from "@/lib/promises/directory-contributions";
+import { contributionListHref } from "@/lib/promises/submission-kinds";
 import { useLocale, useTranslations } from "next-intl";
 import { panel, quietButton } from "./presentation";
 import { ReviewFeedback, SubmissionStatus } from "./submission-view";

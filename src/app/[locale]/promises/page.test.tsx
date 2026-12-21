@@ -11,6 +11,9 @@ import ku from "../../../../messages/ku.json";
 import PromiseDetailPage from "./[id]/page";
 import PromisesPage from "./page";
 
+const authMock = vi.hoisted(() => vi.fn());
+vi.mock("../../../../auth", () => ({ auth: authMock }));
+
 const id = "65a99922-7c79-4ea4-b334-84ddf8bb3611";
 const month = "2028-03";
 const day = "2028-03-12";
@@ -127,6 +130,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   fetchMock.mockReset();
+  authMock.mockReset();
 });
 
 describe("Promise Tracker calendar page", () => {
@@ -338,7 +342,11 @@ describe("Promise Tracker detail page", () => {
     expect(links).toContainEqual(new URL(sources[0].url));
     expect(links).not.toContainEqual(new URL(sources[1].url));
     expect(links).toContainEqual(new URL("/en/promises?view=list&q=library&page=2", siteOrigin));
-    const pagerLinks = links.filter((url) => url.hash);
+    const add = links.find((url) => url.hash === "#add-update");
+    expect(add?.searchParams.get("addUpdate")).toBe("1");
+    expect(add?.searchParams.get("back")).toBe("view=list&q=library&page=2");
+    expect(authMock).not.toHaveBeenCalled();
+    const pagerLinks = links.filter((url) => url.hash === "#updates" || url.hash === "#history");
     expect(
       pagerLinks.map((url) => [url.hash, url.searchParams.get("updatesPage"), url.searchParams.get("historyPage")]),
     ).toEqual([
@@ -349,6 +357,29 @@ describe("Promise Tracker detail page", () => {
     expect(pagerLinks.every((url) => url.searchParams.get("back") === "view=list&q=library&page=2")).toBe(true);
     expect(requests(`${path}/updates`)[0].searchParams.get("page")).toBe("3");
     expect(requests(`${path}/history`)[0].searchParams.get("page")).toBe("2");
+  });
+
+  it.each(["guest", "id-only", "community"])("opens the inline update composer for %s", async (access) => {
+    authMock.mockResolvedValue(access === "guest" ? null : { user: { accessToken: "fixture-token" } });
+    respondTo((url) => {
+      if (url.pathname === "/users/me")
+        return ok({ community_verified_at: access === "community" ? stamp : null, id_verification_approved: true });
+      if (url.pathname.endsWith("/updates")) return ok(makePage("updates", [update], 8));
+      if (url.pathname.endsWith("/history")) return ok(makePage("history", [], 8));
+      return ok(detail);
+    });
+    const html = render(await detailPage({ addUpdate: "1" }), "en");
+    expect(html).toContain('id="add-update"');
+    expect(html).toContain(update.body);
+    if (access === "guest") expect(html).toContain(en.promise_tracker.timeline_submission.signInRequired);
+    if (access === "id-only") expect(html).toContain(en.promise_tracker.record.verificationRequired);
+    if (access === "community") {
+      expect(html).toContain(en.promise_tracker.timeline_submission.body);
+      expect(html).toContain(en.promise_tracker.timeline_submission.includeSource);
+      expect(html).toContain(en.promise_tracker.record.submit);
+    } else expect(html).not.toContain(en.promise_tracker.record.submit);
+    expect(requests("/users/me")).toHaveLength(access === "guest" ? 0 : 1);
+    expect(fetchMock.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
   });
 
   it("shows a retry for a failed timeline read while keeping the statement and history visible", async () => {

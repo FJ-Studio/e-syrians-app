@@ -2,6 +2,7 @@ import { Link } from "@/i18n/routing";
 import type { ApiResult, Deadline, History, Page, PromiseDetail, Update } from "@/lib/promises/api";
 import { assessments, formatCivil, formatStamp } from "@/lib/promises/browse";
 import { useLocale, useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { CopyPromiseLink } from "./copy-link";
 import {
   deadlineLabel,
@@ -11,6 +12,7 @@ import {
   personName,
   PromiseIcon,
   PublicAttribution,
+  quietButton,
   ResponsibleParties,
   RetryNotice,
   Sources,
@@ -25,6 +27,7 @@ export function PromiseDetailView({
   history,
   updatesPage,
   historyPage,
+  updateForm,
 }: {
   detail: PromiseDetail;
   backHref: string;
@@ -33,6 +36,7 @@ export function PromiseDetailView({
   history: ApiResult<Page<History, "history">>;
   updatesPage: number;
   historyPage: number;
+  updateForm?: ReactNode;
 }) {
   const t = useTranslations("promise_tracker");
   const locale = useLocale();
@@ -44,13 +48,14 @@ export function PromiseDetailView({
     pastDeadline.source_text !== current.source_text ||
     pastDeadline.period?.start_on !== current.period?.start_on ||
     pastDeadline.period?.end_on !== current.period?.end_on;
-  const pageHref = (kind: "updates" | "history", page: number) => {
+  const detailHref = (kind: "updates" | "history" | "add-update", page: number) => {
     const query = new URLSearchParams();
     if (backQuery) query.set("back", backQuery);
     const nextUpdates = kind === "updates" ? page : updatesPage;
     const nextHistory = kind === "history" ? page : historyPage;
     if (nextUpdates > 1) query.set("updatesPage", String(nextUpdates));
     if (nextHistory > 1) query.set("historyPage", String(nextHistory));
+    if (kind === "add-update") query.set("addUpdate", "1");
     return `/promises/${detail.id}${query.size ? `?${query}` : ""}#${kind}`;
   };
 
@@ -143,15 +148,39 @@ export function PromiseDetailView({
             )}
           </div>
           <section id="updates" className={`${panel} scroll-mt-24 space-y-3`}>
-            <h2 className="text-foreground flex flex-wrap items-center gap-2 text-xl font-semibold">
-              {t("timeline")}
-              {updates.kind === "ok" && (
-                <span className="bg-default-100 text-default-700 rounded-full px-2 py-1 text-xs">
-                  {t("updateCount", { count: updates.data.total })}
-                </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-foreground flex flex-wrap items-center gap-2 text-xl font-semibold">
+                {t("timeline")}
+                {updates.kind === "ok" && (
+                  <span className="bg-default-100 text-default-700 rounded-full px-2 py-1 text-xs">
+                    {t("updateCount", { count: updates.data.total })}
+                  </span>
+                )}
+              </h2>
+              {!updateForm && (
+                <Link href={detailHref("add-update", 1)} prefetch={false} className={quietButton}>
+                  {t("timeline_submission.add")}
+                </Link>
               )}
-            </h2>
+            </div>
             <p className="text-default-600 text-sm">{t("timelineNote")}</p>
+            {updateForm && (
+              <section
+                id="add-update"
+                aria-labelledby="add-update-title"
+                className="border-default-200 scroll-mt-24 space-y-3 rounded-xl border p-3 sm:p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 id="add-update-title" className="text-foreground text-lg font-semibold">
+                    {t("timeline_submission.add")}
+                  </h3>
+                  <Link href={detailHref("updates", updatesPage)} prefetch={false} className={quietButton}>
+                    {t("timeline_submission.close")}
+                  </Link>
+                </div>
+                {updateForm}
+              </section>
+            )}
             {updates.kind !== "ok" ? (
               <RetryNotice />
             ) : (
@@ -186,7 +215,7 @@ export function PromiseDetailView({
                   current={updates.data.current_page}
                   last={updates.data.last_page}
                   label={t("timelinePages")}
-                  href={(page) => pageHref("updates", page)}
+                  href={(page) => detailHref("updates", page)}
                 />
               </>
             )}
@@ -231,7 +260,7 @@ export function PromiseDetailView({
                   current={history.data.current_page}
                   last={history.data.last_page}
                   label={t("historyPages")}
-                  href={(page) => pageHref("history", page)}
+                  href={(page) => detailHref("history", page)}
                 />
               </>
             )}

@@ -1763,6 +1763,27 @@
     }
   },
   "promise_tracker": {
+    "timeline_submission": {
+      "add": "Add an update",
+      "close": "Close form",
+      "help": "Share a development about this promise. You can include a source. Your update appears on the timeline only after editorial approval.",
+      "body": "What happened?",
+      "language": "Update language",
+      "unspecified": "Unspecified",
+      "sameLanguage": "Same as the update",
+      "includeSource": "Include a source (optional)",
+      "invalidUrl": "Enter a valid link starting with http:// or https://.",
+      "requiredPublisher": "Enter the name of the publisher.",
+      "bodyLength": "Write between {min} and {max} characters.",
+      "checkFields": "Check the highlighted fields and try again.",
+      "failed": "Couldn’t send your update. Your text is still here.",
+      "unavailable": "This promise is no longer available for updates. Your text is still here.",
+      "sent": "Sent for review. Your update is not on the public timeline yet.",
+      "track": "Track this update",
+      "signInRequired": "Sign in to add an update",
+      "privateTitle": "Update submission",
+      "openTimeline": "Back to the promise timeline"
+    },
     "directory_proposals": {
       "actions": {
         "official": "Suggest an official",
@@ -1773,7 +1794,8 @@
         "promise": "Promises",
         "official": "Officials",
         "institution": "Institutions",
-        "office_term": "Office terms"
+        "office_term": "Office terms",
+        "timeline_update": "Timeline updates"
       },
       "filter": "Submission type",
       "submission": "Directory submission",

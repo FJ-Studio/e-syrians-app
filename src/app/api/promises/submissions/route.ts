@@ -6,8 +6,8 @@ import {
   directoryProposalFields,
   isDirectoryDraft,
   isDirectoryProposalKind,
-  type ContributionKind,
   type DirectoryDraft,
+  type DirectoryProposalKind,
 } from "@/lib/promises/directory-contributions";
 import type { Locale } from "@/lib/types/locale";
 import { NextResponse } from "next/server";
@@ -114,6 +114,6 @@ export async function POST(request: Request) {
   );
 }
 
-function matchesKind(value: unknown, kind: ContributionKind): value is DraftDetail | DirectoryDraft {
+function matchesKind(value: unknown, kind: "promise" | DirectoryProposalKind): value is DraftDetail | DirectoryDraft {
   return kind === "promise" ? isDraftDetail(value) : isDirectoryDraft(value) && value.kind === kind;
 }

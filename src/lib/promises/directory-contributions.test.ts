@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   buildDirectoryPayload,
-  contributionListHref,
   directoryFieldIssues,
   directoryProposalHref,
   directoryValues,
 } from "./directory-contributions";
+import { contributionListHref } from "./submission-kinds";
 
 const official = "82cf1a1d-2870-46a1-9d4a-d18c9382c509";
 const institution = "82cf1a1d-2870-46a1-9d4a-d18c9382c510";

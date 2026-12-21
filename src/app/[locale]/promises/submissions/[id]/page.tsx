@@ -3,6 +3,7 @@ import { DirectoryProposalHeading, DirectorySubmissionSummary } from "@/componen
 import { RetryNotice } from "@/components/promises/presentation";
 import { PromiseRecordForm } from "@/components/promises/record-form";
 import { ContributionGate, PrivateSubmissionSummary, RecordHeading } from "@/components/promises/submission-view";
+import { TimelineSubmissionView } from "@/components/promises/timeline-submission-view";
 import { getPromiseDirectoryProfile } from "@/lib/promises/api";
 import { isPromiseId } from "@/lib/promises/browse";
 import {
@@ -13,6 +14,7 @@ import {
 import { isDraftDetail, isEditableDraft } from "@/lib/promises/contributions";
 import type { DirectoryKind } from "@/lib/promises/directory";
 import { isDirectoryDraft, type DirectoryDraft } from "@/lib/promises/directory-contributions";
+import { isTimelineSubmission } from "@/lib/promises/timeline-contributions";
 import type { Locale } from "@/lib/types/locale";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -32,13 +34,14 @@ export default async function PromiseSubmissionPage({ params }: { params: Promis
     result &&
     ((!result.ok && result.status === 404) ||
       (result.ok &&
-        ((!isDraftDetail(result.data) && !isDirectoryDraft(result.data)) ||
+        ((!isDraftDetail(result.data) && !isDirectoryDraft(result.data) && !isTimelineSubmission(result.data)) ||
           !result.data.author ||
           result.data.author.id !== actor?.uuid)))
   )
     notFound();
 
   if (result?.ok && isDirectoryDraft(result.data)) return directoryContent(result.data);
+  if (result?.ok && isTimelineSubmission(result.data)) return <TimelineSubmissionView submission={result.data} />;
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -101,7 +104,7 @@ export default async function PromiseSubmissionPage({ params }: { params: Promis
           />
         ) : (
           <>
-            {access && <ContributionGate access={access} directory />}
+            {access && <ContributionGate access={access} variant="directory" />}
             <DirectorySubmissionSummary submission={draft} official={official} institution={institution} />
           </>
         )}

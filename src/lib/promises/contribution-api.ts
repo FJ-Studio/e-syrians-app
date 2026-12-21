@@ -4,7 +4,9 @@ import { getPromiseDirectoryProfile, type Page } from "./api";
 import { isPromiseId } from "./browse";
 import type { DraftDetail, Submission } from "./contributions";
 import type { DirectoryKind } from "./directory";
-import type { ContributionKind, DirectoryDraft } from "./directory-contributions";
+import type { DirectoryDraft } from "./directory-contributions";
+import type { ContributionKind } from "./submission-kinds";
+import type { TimelineSubmission } from "./timeline-contributions";
 
 type Failure = { status: number; code?: string; fields?: string[] };
 export type PrivateResult<T> = { ok: true; status: number; data: T } | ({ ok: false } & Failure);
@@ -73,7 +75,11 @@ export const getMyPromiseSubmissions = (
   );
 
 export const getPromiseSubmission = (id: string, token: string, locale: Locale) =>
-  promisePrivateRequest<DraftDetail | DirectoryDraft>(`/promise-contributions/${id}`, token, locale);
+  promisePrivateRequest<DraftDetail | DirectoryDraft | TimelineSubmission>(
+    `/promise-contributions/${id}`,
+    token,
+    locale,
+  );
 
 export async function getDirectoryProposalParty(kind: DirectoryKind, id: unknown, locale: Locale) {
   if (typeof id !== "string" || !isPromiseId(id)) return undefined;

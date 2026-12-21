@@ -1,10 +1,9 @@
 import { isDay, isPromiseId } from "./browse";
-import { MY_PROMISE_SUBMISSIONS, submissionStates, UNDETERMINED_LANGUAGE, type Submission } from "./contributions";
+import { submissionStates, UNDETERMINED_LANGUAGE, type Submission } from "./contributions";
 import { DIRECTORY_PATH } from "./directory";
 
 export const directoryProposalKinds = ["official", "institution", "office_term"] as const;
 export type DirectoryProposalKind = (typeof directoryProposalKinds)[number];
-export type ContributionKind = "promise" | DirectoryProposalKind;
 
 export function isDirectoryProposalKind(value: unknown): value is DirectoryProposalKind {
   return directoryProposalKinds.some((kind) => kind === value);
@@ -20,17 +19,6 @@ export const directoryProposalHref = (
   if (context?.institution) query.set("institution", context.institution);
   return `${DIRECTORY_PATH}/propose/${slug}${query.size ? `?${query}` : ""}`;
 };
-
-export function contributionListHref(kind: ContributionKind, page = 1) {
-  const query = new URLSearchParams();
-  if (kind !== "promise") query.set("kind", kind);
-  if (page > 1) query.set("page", String(page));
-  return `${MY_PROMISE_SUBMISSIONS}${query.size ? `?${query}` : ""}`;
-}
-
-export function parseContributionKind(value: unknown): ContributionKind {
-  return isDirectoryProposalKind(value) ? value : "promise";
-}
 
 export type DirectoryProposalPayload = {
   type: DirectoryProposalKind;

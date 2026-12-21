@@ -5,10 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../../../../messages/en.json";
 import DirectoryProposalPage from "../directory/propose/[kind]/page";
 import PromiseSubmissionPage from "../submissions/[id]/page";
+import MyPromiseSubmissions from "../submissions/page";
 import RecordPromisePage from "./page";
 
 const authMock = vi.hoisted(() => vi.fn());
 vi.mock("../../../../../auth", () => ({ auth: authMock }));
+vi.mock("next-intl/server", () => ({
+  getTranslations: async (namespace: "promise_tracker.record") => {
+    const { createTranslator } = await import("next-intl");
+    return createTranslator({ locale: "en", messages: en, namespace });
+  },
+}));
 vi.mock("@/components/promises/record-form", () => ({
   PromiseRecordForm: () => <form aria-label="Editable promise" />,
 }));
@@ -169,5 +176,61 @@ describe("Directory proposal access and draft recovery", () => {
     const pending = render(await submission());
     expect(pending).toContain(en.promise_tracker.directory_proposals.submitted);
     expect(pending).not.toContain(en.promise_tracker.record.save);
+  });
+});
+
+describe("Timeline update tracking", () => {
+  const target = "82cf1a1d-2870-46a1-9d4a-d18c9382c512";
+  const update = {
+    ...privateDraft,
+    kind: "timeline_update",
+    promise_id: target,
+    payload: {
+      body: "A private update on the library repairs.",
+      original_language: "en",
+      source: { url: "https://library.example.test/notice", publisher: "Library bulletin", source_language: "en" },
+    },
+  };
+
+  it("filters My submissions to the author’s updates and links to the private detail", async () => {
+    authMock.mockResolvedValue({ user: actor });
+    fetchMock.mockResolvedValueOnce(ok({ contributions: [update], current_page: 1, last_page: 1, total: 1 }));
+    const html = render(
+      await MyPromiseSubmissions({
+        params: Promise.resolve({ locale: "en" }),
+        searchParams: Promise.resolve({ kind: "timeline_update" }),
+      }),
+    );
+    const url = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(url.pathname).toBe("/users/promise-contributions");
+    expect(url.searchParams.get("kind")).toBe("timeline_update");
+    expect(html).toContain('href="/en/promises/submissions?kind=timeline_update"');
+    expect(html).toContain(`href="/en/promises/submissions/${id}"`);
+    expect(html).toContain(en.promise_tracker.record.states.pending_review);
+    expect(html).not.toContain(update.payload.body);
+  });
+
+  it("shows the owner the pending status, original text and source separately from the public timeline", async () => {
+    authMock.mockResolvedValue({ user: actor });
+    fetchMock.mockResolvedValue(ok(update));
+    const html = render(await submission());
+    expect(html).toContain(en.promise_tracker.timeline_submission.sent);
+    expect(html).toContain(update.payload.body);
+    expect(html).toContain(update.payload.source.url);
+    expect(html).toContain(`href="/en/promises/${target}#updates"`);
+    expect(html).not.toContain(en.promise_tracker.record.submit);
+  });
+
+  it("shows private editorial feedback to the owner, not to another account", async () => {
+    authMock.mockResolvedValue({ user: actor });
+    const rejected = {
+      ...update,
+      state: "changes_requested",
+      review: { outcome: "changes_requested", reason: "Please clarify the date." },
+    };
+    fetchMock.mockResolvedValueOnce(ok(rejected));
+    expect(render(await submission())).toContain(rejected.review.reason);
+    fetchMock.mockResolvedValueOnce(ok({ ...rejected, author: { id: target } }));
+    await expect(submission()).rejects.toMatchObject({ digest: expect.stringMatching(/;404$/) });
   });
 });

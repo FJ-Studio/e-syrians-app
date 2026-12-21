@@ -1,5 +1,7 @@
 import { PromiseDetailView } from "@/components/promises/detail";
 import { RetryNotice } from "@/components/promises/presentation";
+import { ContributionGate } from "@/components/promises/submission-view";
+import { TimelineUpdateForm } from "@/components/promises/timeline-update-form";
 import { getPromiseDetail, getPromiseHistory, getPromiseUpdates } from "@/lib/promises/api";
 import {
   browseLink,
@@ -10,8 +12,10 @@ import {
   PROMISES_PATH,
   type SearchParams,
 } from "@/lib/promises/browse";
+import { getContributionAccess } from "@/lib/promises/contribution-api";
 import type { Locale } from "@/lib/types/locale";
 import { notFound } from "next/navigation";
+import { auth } from "../../../../../auth";
 
 type Props = { params: Promise<{ locale: Locale; id: string }>; searchParams: Promise<SearchParams> };
 
@@ -24,9 +28,10 @@ export default async function PromiseDetailPage({ params, searchParams }: Props)
 
   const updatesPage = pageNumber(raw.updatesPage);
   const historyPage = pageNumber(raw.historyPage);
-  const [updates, history] = await Promise.all([
+  const [updates, history, updateForm] = await Promise.all([
     getPromiseUpdates(id, locale, updatesPage),
     getPromiseHistory(id, locale, historyPage),
+    raw.addUpdate === "1" ? contributionForm() : null,
   ]);
   if (updates.kind === "missing" || history.kind === "missing") notFound();
   const contextual =
@@ -42,6 +47,17 @@ export default async function PromiseDetailPage({ params, searchParams }: Props)
       history={history}
       updatesPage={updatesPage}
       historyPage={historyPage}
+      updateForm={updateForm}
     />
   );
+
+  async function contributionForm() {
+    const token = (await auth())?.user?.accessToken;
+    const access = token ? await getContributionAccess(token, locale) : "guest";
+    return access === "allowed" ? (
+      <TimelineUpdateForm promiseId={id} locale={locale} />
+    ) : (
+      <ContributionGate access={access} variant="update" />
+    );
+  }
 }

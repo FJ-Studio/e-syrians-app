@@ -7,7 +7,7 @@ import {
 } from "@/components/promises/submission-view";
 import { pageNumber, type SearchParams } from "@/lib/promises/browse";
 import { getMyPromiseSubmissions } from "@/lib/promises/contribution-api";
-import { parseContributionKind } from "@/lib/promises/directory-contributions";
+import { parseContributionKind } from "@/lib/promises/submission-kinds";
 import type { Locale } from "@/lib/types/locale";
 import { getTranslations } from "next-intl/server";
 import { auth } from "../../../../../auth";
@@ -40,7 +40,10 @@ export default async function MyPromiseSubmissions({
         <RecordPromiseLink />
       </header>
       {!result || (!result.ok && result.status === 401) ? (
-        <ContributionGate access="guest" directory={kind !== "promise"} />
+        <ContributionGate
+          access="guest"
+          variant={kind === "promise" ? "promise" : kind === "timeline_update" ? "update" : "directory"}
+        />
       ) : result.ok ? (
         <>
           <SubmissionKinds selected={kind} />

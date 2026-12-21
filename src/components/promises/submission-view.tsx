@@ -8,30 +8,31 @@ import {
   type DraftDetail,
   type Submission,
 } from "@/lib/promises/contributions";
-import {
-  contributionListHref,
-  directoryProposalKinds,
-  type ContributionKind,
-} from "@/lib/promises/directory-contributions";
+import { contributionKinds, contributionListHref, type ContributionKind } from "@/lib/promises/submission-kinds";
 import { useLocale, useTranslations } from "next-intl";
 import { Pager, panel, primaryButton, quietButton, RetryNotice } from "./presentation";
 
 export function ContributionGate({
   access,
-  directory = false,
+  variant = "promise",
 }: {
   access: "guest" | "unavailable" | "unverified";
-  directory?: boolean;
+  variant?: "promise" | "directory" | "update";
 }) {
   const t = useTranslations("promise_tracker.record");
   const d = useTranslations("promise_tracker.directory_proposals");
+  const update = useTranslations("promise_tracker.timeline_submission");
   if (access === "unavailable") return <RetryNotice />;
   return (
     <section className={`${panel} space-y-3`}>
       <h2 className="text-foreground font-semibold">
-        {access === "guest" && directory
-          ? d("signInRequired")
-          : t(access === "guest" ? "signInRequired" : "verificationRequired")}
+        {access === "unverified"
+          ? t("verificationRequired")
+          : variant === "directory"
+            ? d("signInRequired")
+            : variant === "update"
+              ? update("signInRequired")
+              : t("signInRequired")}
       </h2>
       <p className="text-default-600">{t(access === "guest" ? "guestHelp" : "verificationHelp")}</p>
       <Link href={access === "guest" ? "/auth/sign-in" : "/account/verifications"} className={primaryButton}>
@@ -65,7 +66,7 @@ export function SubmissionKinds({ selected }: { selected: ContributionKind }) {
   const t = useTranslations("promise_tracker.directory_proposals");
   return (
     <nav aria-label={t("filter")} className="flex flex-wrap gap-2">
-      {(["promise", ...directoryProposalKinds] as const).map((kind) => (
+      {contributionKinds.map((kind) => (
         <Link
           key={kind}
           href={contributionListHref(kind)}

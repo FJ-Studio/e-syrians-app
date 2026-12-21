@@ -1766,13 +1766,40 @@
     }
   },
   "promise_tracker": {
+    "timeline_submission": {
+      "add": "Nûvekirinekê zêde bike",
+      "close": "Formê bigire",
+      "help": "Binivîse li ser vê sozê çi nû ye. Heke çavkaniyek hebe, dikarî wê zêde bikî. Nûvekirin tenê piştî pejirandinê di rêza demê de xuya dibe.",
+      "body": "Çi qewimî?",
+      "language": "Zimanê nûvekirinê",
+      "unspecified": "Nediyar",
+      "sameLanguage": "Heman zimanê nûvekirinê",
+      "includeSource": "Çavkaniyekê zêde bike (bijarte)",
+      "invalidUrl": "Girêdaneke derbasdar binivîse ku bi http:// an https:// dest pê dike.",
+      "requiredPublisher": "Navê weşanger binivîse.",
+      "bodyLength": "Di navbera {min} û {max} tîpan de binivîse.",
+      "checkFields": "Qadên nîşankirî kontrol bike û dîsa biceribîne.",
+      "failed": "Nûvekirin nehat şandin. Nivîsa te hîn li vir e.",
+      "unavailable": "Ji bo vê sozê êdî nûvekirin nayên qebûlkirin. Nivîsa te hîn li vir e.",
+      "sent": "Ji bo nirxandinê hate şandin. Nûvekirina te hîn ne giştî ye.",
+      "track": "Şopa vê nûvekirinê bike",
+      "signInRequired": "Ji bo zêdekirina nûvekirinekê têkeve",
+      "privateTitle": "Nûvekirina şandî",
+      "openTimeline": "Vegere rêza dema sozê"
+    },
     "directory_proposals": {
       "actions": {
         "official": "Berpirseki pêşniyar bike",
         "institution": "Saziyekê pêşniyar bike",
         "office_term": "Demeke wezîfeyê pêşniyar bike"
       },
-      "kinds": { "promise": "Soz", "official": "Berpirs", "institution": "Sazî", "office_term": "Demên wezîfeyê" },
+      "kinds": {
+        "promise": "Soz",
+        "official": "Berpirs",
+        "institution": "Sazî",
+        "office_term": "Demên wezîfeyê",
+        "timeline_update": "Nûvekirin"
+      },
       "filter": "Cureyê beşdariyê",
       "submission": "Beşdariya di rêberê de",
       "intro": "Pêşnivîsa xwe bi taybetî tomar bike, paşê ji bo nirxandinê bişîne. Tenê piştî pejirandinê di rêberê de xuya dibe.",

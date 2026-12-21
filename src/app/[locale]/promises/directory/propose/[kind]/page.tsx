@@ -46,7 +46,7 @@ export default async function DirectoryProposalPage({
       {access === "allowed" ? (
         <DirectoryProposalForm locale={locale} kind={kind} official={official} institution={institution} />
       ) : (
-        <ContributionGate access={access} directory />
+        <ContributionGate access={access} variant="directory" />
       )}
     </div>
   );
