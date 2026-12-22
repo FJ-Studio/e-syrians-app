@@ -135,6 +135,23 @@ describe("public directory listing", () => {
 });
 
 describe("public directory profiles", () => {
+  it("shows the localized name with the source spelling and its language on the profile", async () => {
+    fetchMock.mockResolvedValue(
+      ok({
+        ...officialProfile,
+        name: "Selma Mînak",
+        language: "ku",
+        original_name: official.name,
+        original_language: "ar",
+      }),
+    );
+    const html = render(await profile("officials", official.id, {}, "ku"), "ku");
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ headers: { "Accept-Language": "ku" } });
+    expect(html).toContain('<bdi lang="ku">Selma Mînak</bdi>');
+    expect(html).toContain(ku.promise_tracker.directory_proposals.originalName);
+    expect(html).toContain(`<bdi lang="ar">${official.name}</bdi>`);
+  });
+
   it("shows each position with its institution and published term dates, without guessing an end date", async () => {
     fetchMock.mockResolvedValue(ok(officialProfile));
 

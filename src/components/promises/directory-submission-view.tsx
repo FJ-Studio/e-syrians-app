@@ -2,7 +2,11 @@ import { Link } from "@/i18n/routing";
 import type { DirectoryEntry } from "@/lib/promises/api";
 import { formatCivil, isPromiseId } from "@/lib/promises/browse";
 import { directoryHref, directoryProfileHref } from "@/lib/promises/directory";
-import { type DirectoryDraft, type DirectoryProposalKind } from "@/lib/promises/directory-contributions";
+import {
+  directoryNameLocales,
+  type DirectoryDraft,
+  type DirectoryProposalKind,
+} from "@/lib/promises/directory-contributions";
 import { contributionListHref } from "@/lib/promises/submission-kinds";
 import { useLocale, useTranslations } from "next-intl";
 import { panel, quietButton } from "./presentation";
@@ -76,6 +80,20 @@ export function DirectorySubmissionSummary({
       <h2 className="text-foreground text-xl font-semibold" lang={payload.language} dir="auto">
         {payload.name ?? payload.role}
       </h2>
+      {kind !== "office_term" && payload.name_translations && (
+        <dl className="text-default-700 space-y-2 text-sm">
+          {directoryNameLocales
+            .filter((language) => payload.name_translations?.[language])
+            .map((language) => (
+              <div key={language}>
+                <dt className="font-medium">{t(`directory_proposals.translationLocales.${language}`)}</dt>
+                <dd>
+                  <bdi lang={language}>{payload.name_translations?.[language]}</bdi>
+                </dd>
+              </div>
+            ))}
+        </dl>
+      )}
       {kind === "office_term" && (
         <dl className="text-default-700 space-y-2 text-sm">
           <dt className="font-medium">{t("official")}</dt>

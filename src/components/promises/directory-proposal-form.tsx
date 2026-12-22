@@ -8,10 +8,13 @@ import type { DirectoryKind } from "@/lib/promises/directory";
 import {
   buildDirectoryPayload,
   directoryFieldIssues,
+  directoryNameLocales,
+  directoryPrimaryLanguage,
   directoryValues,
   type DirectoryDraft,
   type DirectoryIssue,
   type DirectoryProposalKind,
+  type DirectoryTextField,
 } from "@/lib/promises/directory-contributions";
 import type { Locale } from "@/lib/types/locale";
 import { Autocomplete, AutocompleteItem, Button, Input, Select, SelectItem } from "@heroui/react";
@@ -67,7 +70,7 @@ export function DirectoryProposalForm({
   const languageList = [...new Set([...languages, values.language])];
   const displayNames = new Intl.DisplayNames(locale, { type: "language" });
 
-  function update(field: DirectoryIssue, value: string) {
+  function update(field: DirectoryTextField, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
     setIssues((current) => current.filter((issue) => issue !== field));
     setNotice(undefined);
@@ -194,6 +197,40 @@ export function DirectoryProposalForm({
             <SelectItem key={code}>{languageLabel(code)}</SelectItem>
           ))}
         </Select>
+        {!term && (
+          <div className="space-y-3">
+            <p className="text-default-600 text-sm">{t("translationHelp")}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {directoryNameLocales
+                .filter((language) => language !== directoryPrimaryLanguage(values.language))
+                .map((language) => (
+                  <Input
+                    key={language}
+                    label={t(`translationLocales.${language}`)}
+                    value={values.nameTranslations[language] ?? ""}
+                    classNames={{ input: "[unicode-bidi:plaintext]" }}
+                    onValueChange={(value) => {
+                      setValues((current) => ({
+                        ...current,
+                        nameTranslations: { ...current.nameTranslations, [language]: value },
+                      }));
+                      setIssues((current) =>
+                        current.filter(
+                          (issue) => issue !== `name_translations.${language}` && issue !== "name_translations",
+                        ),
+                      );
+                      setNotice(undefined);
+                      setDirty(true);
+                    }}
+                    maxLength={160}
+                    isDisabled={disabled}
+                    isInvalid={issues.includes("name_translations") || issues.includes(`name_translations.${language}`)}
+                    errorMessage={t("translationError")}
+                  />
+                ))}
+            </div>
+          </div>
+        )}
         {term && (
           <>
             <p className="text-default-600 text-sm">{t("termHelp")}</p>

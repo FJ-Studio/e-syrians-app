@@ -110,7 +110,13 @@ export type History = {
   attribution: Attribution;
 };
 
-export type DirectoryEntry = { id: string; name: string; language: string };
+export type DirectoryEntry = {
+  id: string;
+  name: string;
+  language: string;
+  original_name?: string;
+  original_language?: string;
+};
 export type OfficeTerm = {
   id: string;
   role: string;

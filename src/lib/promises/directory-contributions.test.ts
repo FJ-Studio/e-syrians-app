@@ -22,6 +22,33 @@ describe("directory proposal payloads", () => {
     },
   );
 
+  it("keeps suggested names editable without making them required or replacing the original", () => {
+    const values = directoryValues({
+      type: "official",
+      name: "Salma Example",
+      language: "en-US",
+      name_translations: { ar: " سلمى مثال ", en: "Do not replace the original", ku: "Selma Mînak" },
+    });
+    expect(buildDirectoryPayload("official", values)).toEqual({
+      ok: true,
+      payload: {
+        type: "official",
+        name: "Salma Example",
+        language: "en-US",
+        name_translations: { ar: "سلمى مثال", ku: "Selma Mînak" },
+      },
+    });
+    expect(buildDirectoryPayload("official", { ...values, nameTranslations: { ar: "", ku: " " } })).toMatchObject({
+      ok: true,
+      payload: { name_translations: {} },
+    });
+    expect(buildDirectoryPayload("official", { ...values, nameTranslations: { ku: "a".repeat(161) } })).toEqual({
+      ok: false,
+      issues: ["name_translations.ku"],
+    });
+    expect(directoryFieldIssues(["name_translations.ar", "name_translations.de"])).toEqual(["name_translations.ar"]);
+  });
+
   it("requires both selected directory entries and validates dates without requiring them", () => {
     const base = { ...directoryValues(), label: "Library director" };
     expect(buildDirectoryPayload("office_term", base)).toEqual({ ok: false, issues: ["official", "institution"] });

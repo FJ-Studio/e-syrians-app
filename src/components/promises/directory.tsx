@@ -172,6 +172,12 @@ export function PromiseDirectoryProfile({
                 <h1 className="text-foreground text-2xl font-bold break-words sm:text-3xl">
                   <bdi lang={profile.language}>{profile.name}</bdi>
                 </h1>
+                {profile.original_name && profile.original_name !== profile.name && (
+                  <p className="text-default-600 text-sm break-words">
+                    {t("directory_proposals.originalName")}{" "}
+                    <bdi lang={profile.original_language}>{profile.original_name}</bdi>
+                  </p>
+                )}
               </div>
             </div>
             <Link href={`/promises?${promises}`} prefetch={false} className={quietButton}>

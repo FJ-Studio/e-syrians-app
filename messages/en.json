@@ -1807,6 +1807,14 @@
       "intro": "Save a private draft, then submit it for review. It will appear in the directory only after approval.",
       "officialName": "Official’s name",
       "institutionName": "Institution name",
+      "translationHelp": "Add any spellings or translated names you know. An editor will confirm the name in all three languages before publication.",
+      "translationError": "Enter a plain-text name of up to 160 characters.",
+      "translationLocales": {
+        "ar": "Arabic name (optional)",
+        "en": "English name (optional)",
+        "ku": "Kurmanji Kurdish name (optional)"
+      },
+      "originalName": "Original name:",
       "role": "Position title",
       "language": "Language of this entry",
       "unspecifiedLanguage": "Unspecified",

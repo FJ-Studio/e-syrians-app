@@ -127,8 +127,18 @@ describe("promise contribution proxy", () => {
 });
 
 describe("directory proposal drafts", () => {
-  const official = { type: "official", name: "Fictional official", language: "en" };
-  const institution = { type: "institution", name: "Fictional library", language: "en" };
+  const official = {
+    type: "official",
+    name: "Fictional official",
+    language: "en",
+    name_translations: { ar: "مسؤول خيالي" },
+  };
+  const institution = {
+    type: "institution",
+    name: "Fictional library",
+    language: "en",
+    name_translations: { ku: "Pirtûkxaneya xeyalî" },
+  };
   const term = {
     type: "office_term",
     role: "Director",

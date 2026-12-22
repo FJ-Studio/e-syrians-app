@@ -1810,6 +1810,14 @@
       "intro": "Pêşnivîsa xwe bi taybetî tomar bike, paşê ji bo nirxandinê bişîne. Tenê piştî pejirandinê di rêberê de xuya dibe.",
       "officialName": "Navê berpirs",
       "institutionName": "Navê saziyê",
+      "translationHelp": "Heke tu dizanî nav bi zimanên din çawa tê nivîsîn, li vir lê zêde bike. Edîtor berî weşandinê navê bi her sê zimanan kontrol dike.",
+      "translationError": "Navekî bê format û herî zêde 160 tîpan binivîse.",
+      "translationLocales": {
+        "ar": "Navê bi erebî (bijarte)",
+        "en": "Navê bi îngilîzî (bijarte)",
+        "ku": "Navê bi kurmancî (bijarte)"
+      },
+      "originalName": "Navê orîjînal:",
       "role": "Navê wezîfeyê",
       "language": "Zimanê nav an sernavê",
       "unspecifiedLanguage": "Nediyar",

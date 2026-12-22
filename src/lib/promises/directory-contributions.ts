@@ -4,6 +4,11 @@ import { DIRECTORY_PATH } from "./directory";
 
 export const directoryProposalKinds = ["official", "institution", "office_term"] as const;
 export type DirectoryProposalKind = (typeof directoryProposalKinds)[number];
+export const directoryNameLocales = ["ar", "en", "ku"] as const;
+type DirectoryNameLocale = (typeof directoryNameLocales)[number];
+type DirectoryTranslations = Partial<Record<DirectoryNameLocale, string>>;
+
+export const directoryPrimaryLanguage = (language: string) => language.toLowerCase().split("-")[0];
 
 export function isDirectoryProposalKind(value: unknown): value is DirectoryProposalKind {
   return directoryProposalKinds.some((kind) => kind === value);
@@ -23,6 +28,7 @@ export const directoryProposalHref = (
 export type DirectoryProposalPayload = {
   type: DirectoryProposalKind;
   name?: string;
+  name_translations?: DirectoryTranslations;
   role?: string;
   language: string;
   official_id?: string;
@@ -53,25 +59,28 @@ export function isDirectoryDraft(value: unknown): value is DirectoryDraft {
 }
 
 export const directoryProposalFields = {
-  official: ["name", "language"],
-  institution: ["name", "language"],
+  official: ["name", "language", "name_translations"],
+  institution: ["name", "language", "name_translations"],
   office_term: ["role", "language", "official_id", "institution_id", "starts_on", "ends_on"],
 } as const;
 
 export type DirectoryValues = {
   label: string;
   language: string;
+  nameTranslations: DirectoryTranslations;
   official: string;
   institution: string;
   start: string;
   end: string;
 };
-export type DirectoryIssue = keyof DirectoryValues;
+export type DirectoryTextField = Exclude<keyof DirectoryValues, "nameTranslations">;
+export type DirectoryIssue = DirectoryTextField | "name_translations" | `name_translations.${DirectoryNameLocale}`;
 
 export function directoryValues(payload?: DirectoryProposalPayload): DirectoryValues {
   return {
     label: payload?.role ?? payload?.name ?? "",
     language: payload?.language ?? UNDETERMINED_LANGUAGE,
+    nameTranslations: payload?.name_translations ?? {},
     official: payload?.official_id ?? "",
     institution: payload?.institution_id ?? "",
     start: payload?.starts_on ?? "",
@@ -97,7 +106,19 @@ export function buildDirectoryPayload(kind: DirectoryProposalKind, values: Direc
       starts_on: values.start || null,
       ends_on: values.end || null,
     });
-  } else payload.name = label;
+  } else {
+    payload.name = label;
+    if (Object.keys(values.nameTranslations).length > 0) {
+      const names: DirectoryTranslations = {};
+      for (const locale of directoryNameLocales) {
+        if (locale === directoryPrimaryLanguage(values.language)) continue;
+        const name = values.nameTranslations[locale]?.trim();
+        if (name && [...name].length > 160) issues.push(`name_translations.${locale}`);
+        else if (name) names[locale] = name;
+      }
+      payload.name_translations = names;
+    }
+  }
   return issues.length ? { ok: false as const, issues } : { ok: true as const, payload };
 }
 
@@ -105,6 +126,10 @@ const issueByField = {
   name: "label",
   role: "label",
   language: "language",
+  name_translations: "name_translations",
+  "name_translations.ar": "name_translations.ar",
+  "name_translations.en": "name_translations.en",
+  "name_translations.ku": "name_translations.ku",
   official_id: "official",
   institution_id: "institution",
   starts_on: "start",
