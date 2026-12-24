@@ -1,13 +1,21 @@
 import { PromiseBrowse } from "@/components/promises/browse";
-import { isComplete, monthBrowse, paginate, SNAPSHOT_LIMIT, sortByDeadline } from "@/lib/promises/agenda";
 import {
+  isComplete,
+  monthBrowse,
+  nextDeadlineTarget,
+  paginate,
+  SNAPSHOT_LIMIT,
+  sortByDeadline,
+} from "@/lib/promises/agenda";
+import {
+  getNextPromiseDeadline,
   getPromiseCards,
   getPromiseDirectory,
   getPromiseOptions,
   type ApiResult,
   type CardsPage,
 } from "@/lib/promises/api";
-import { parseBrowse, type SearchParams } from "@/lib/promises/browse";
+import { monthWindow, parseBrowse, type SearchParams } from "@/lib/promises/browse";
 import type { Locale } from "@/lib/types/locale";
 import { getTranslations } from "next-intl/server";
 
@@ -34,6 +42,11 @@ export default async function PromisesPage({
     getPromiseDirectory("officials", locale, browse.officialQuery),
     getPromiseDirectory("institutions", locale, browse.institutionQuery),
   ]);
+  let next = null;
+  if (calendar && monthResult?.kind === "ok" && isComplete(monthResult.data)) {
+    next = nextDeadlineTarget(monthResult.data.cards, browse.day || `${browse.month}-00`);
+    if (!next) next = await getNextPromiseDeadline(browse, locale, browse.day || monthWindow(browse.month).to);
+  }
   return (
     <PromiseBrowse
       browse={browse}
@@ -41,6 +54,7 @@ export default async function PromisesPage({
       result={result.page}
       deadlineOrder={result.deadlineOrder}
       monthResult={monthResult}
+      next={next}
       options={options}
       officials={officials}
       institutions={institutions}

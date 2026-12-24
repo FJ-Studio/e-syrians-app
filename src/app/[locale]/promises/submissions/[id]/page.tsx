@@ -62,9 +62,9 @@ export default async function PromiseSubmissionPage({ params }: { params: Promis
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="space-y-5">
       <RecordHeading edit />
-      {await content()}
+      <div className="max-w-4xl">{await content()}</div>
     </div>
   );
 
@@ -100,32 +100,42 @@ export default async function PromiseSubmissionPage({ params }: { params: Promis
 
   async function directoryContent(draft: DirectoryDraft) {
     const [official, institution] =
-      draft.kind === "office_term"
+      draft.kind === "office_term" || (draft.kind === "official" && draft.payload.office_term)
         ? await Promise.all([
-            getDirectoryProposalParty("officials", draft.payload.official_id, locale),
-            getDirectoryProposalParty("institutions", draft.payload.institution_id, locale),
+            getDirectoryProposalParty(
+              "officials",
+              draft.kind === "office_term" ? draft.payload.official_id : undefined,
+              locale,
+            ),
+            getDirectoryProposalParty(
+              "institutions",
+              draft.kind === "office_term" ? draft.payload.institution_id : draft.payload.office_term?.institution_id,
+              locale,
+            ),
           ])
         : [];
     const access =
       isEditableDraft(draft) && actor?.accessToken ? await getContributionAccess(actor.accessToken, locale) : null;
     return (
-      <div className="mx-auto max-w-3xl space-y-5">
+      <div className="space-y-5">
         <DirectoryProposalHeading kind={draft.kind} edit official={official} institution={institution} />
-        {access === "allowed" ? (
-          <DirectoryProposalForm
-            key={draft.id}
-            locale={locale}
-            kind={draft.kind}
-            initial={draft}
-            official={official}
-            institution={institution}
-          />
-        ) : (
-          <>
-            {access && <ContributionGate access={access} variant="directory" />}
-            <DirectorySubmissionSummary submission={draft} official={official} institution={institution} />
-          </>
-        )}
+        <div className="max-w-3xl">
+          {access === "allowed" ? (
+            <DirectoryProposalForm
+              key={`${draft.id}:${draft.version}`}
+              locale={locale}
+              kind={draft.kind}
+              initial={draft}
+              official={official}
+              institution={institution}
+            />
+          ) : (
+            <>
+              {access && <ContributionGate access={access} variant="directory" />}
+              <DirectorySubmissionSummary submission={draft} official={official} institution={institution} />
+            </>
+          )}
+        </div>
       </div>
     );
   }

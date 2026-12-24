@@ -11,7 +11,8 @@ import {
 import { directoryProposalHref } from "@/lib/promises/directory-contributions";
 import type { Locale } from "@/lib/types/locale";
 import { useLocale, useTranslations } from "next-intl";
-import { control, Pager, primaryButton, PromiseIcon, quietButton, RetryNotice, surface } from "./presentation";
+import { Pager, primaryButton, PromiseIcon, quietButton, RetryNotice, surface } from "./presentation";
+import { PromiseSearch } from "./search";
 
 export function PromiseDirectory({
   locale,
@@ -29,10 +30,10 @@ export function PromiseDirectory({
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header className="flex flex-col items-start justify-between gap-3 sm:flex-row">
         <div className="space-y-2">
-          <h1 className="text-foreground text-2xl font-bold sm:text-3xl">{t("directory")}</h1>
-          <p className="text-default-600 max-w-2xl text-sm sm:text-base">{t("directoryIntro")}</p>
+          <h1 className="text-default-700 text-2xl font-bold sm:text-3xl">{t("directory")}</h1>
+          <p className="text-foreground max-w-2xl text-sm sm:text-base">{t("directoryIntro")}</p>
         </div>
         <Link href={directoryProposalHref(proposal)} prefetch={false} className={primaryButton}>
           {t(`directory_proposals.actions.${proposal}`)}
@@ -53,37 +54,17 @@ export function PromiseDirectory({
             </Link>
           ))}
         </nav>
-        <form
-          role="search"
+        <PromiseSearch
           action={getPathname({ href: DIRECTORY_PATH, locale })}
-          className="flex min-w-0 flex-[1_1_18rem] flex-wrap items-center gap-2 sm:max-w-lg"
-        >
-          {search.kind !== "officials" && <input type="hidden" name="kind" value={search.kind} />}
-          <label className="min-w-0 flex-[1_1_9rem]">
-            <span className="sr-only">{label}</span>
-            <input
-              key={search.kind + search.q}
-              type="search"
-              name="q"
-              maxLength={120}
-              defaultValue={search.q}
-              placeholder={label}
-              className={control}
-            />
-          </label>
-          <button className={primaryButton} type="submit">
-            {t("search")}
-          </button>
-          {search.q && (
-            <Link
-              href={directoryHref({ ...search, q: "", page: 1 })}
-              prefetch={false}
-              className="text-primary px-2 text-sm hover:underline"
-            >
-              {t("directoryClearSearch")}
-            </Link>
-          )}
-        </form>
+          label={label}
+          value={search.q}
+          hidden={search.kind !== "officials" ? [["kind", search.kind]] : []}
+        />
+        {search.q && (
+          <Link href={directoryHref({ ...search, q: "", page: 1 })} prefetch={false} className={quietButton}>
+            {t("directoryClearSearch")}
+          </Link>
+        )}
       </div>
 
       {page ? (
@@ -169,7 +150,7 @@ export function PromiseDirectoryProfile({
               </span>
               <div className="min-w-0">
                 <p className="text-default-600 text-sm">{t(official ? "official" : "institution")}</p>
-                <h1 className="text-foreground text-2xl font-bold break-words sm:text-3xl">
+                <h1 className="text-default-700 text-2xl font-bold break-words sm:text-3xl">
                   <bdi lang={profile.language}>{profile.name}</bdi>
                 </h1>
                 {profile.original_name && profile.original_name !== profile.name && (
@@ -225,7 +206,7 @@ export function PromiseDirectoryProfile({
         </>
       ) : (
         <>
-          <h1 className="text-foreground text-2xl font-bold">{t("directory")}</h1>
+          <h1 className="text-default-700 text-2xl font-bold">{t("directory")}</h1>
           <RetryNotice />
         </>
       )}

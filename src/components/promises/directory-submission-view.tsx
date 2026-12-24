@@ -32,20 +32,20 @@ export function DirectoryProposalHeading({
         : directoryHref({ kind: kind === "institution" ? "institutions" : "officials", q: "", page: 1 });
   return (
     <header className="space-y-3">
-      <Link href={back} prefetch={false} className="text-primary text-sm font-medium hover:underline">
-        {t("directoryBack")}
-      </Link>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
         <div className="max-w-xl space-y-2">
-          <h1 className="text-foreground text-2xl font-bold sm:text-3xl">
+          <h1 className="text-default-700 text-2xl font-bold sm:text-3xl">
             {t(edit ? "directory_proposals.submission" : `directory_proposals.actions.${kind}`)}
           </h1>
-          <p className="text-default-600">{t("directory_proposals.intro")}</p>
+          <p className="text-foreground">{t("directory_proposals.intro")}</p>
         </div>
         <Link href={contributionListHref(kind)} className={quietButton} prefetch={false}>
           {t("record.mySubmissions")}
         </Link>
       </div>
+      <Link href={back} prefetch={false} className="text-primary inline-flex text-sm font-medium hover:underline">
+        {t("directoryBack")}
+      </Link>
     </header>
   );
 }
@@ -62,6 +62,7 @@ export function DirectorySubmissionSummary({
   const t = useTranslations("promise_tracker");
   const locale = useLocale();
   const { payload, kind } = submission;
+  const proposedRole = kind === "official" ? payload.office_term : null;
   const entry = submission.resolved_directory?.entry;
   const resultHref =
     kind === "office_term"
@@ -113,6 +114,36 @@ export function DirectorySubmissionSummary({
             </>
           )}
         </dl>
+      )}
+      {proposedRole && (
+        <section
+          className="border-default-200 space-y-3 border-t pt-4"
+          aria-label={t("directory_proposals.optionalRole")}
+        >
+          <h3 className="text-foreground font-semibold">{t("directory_proposals.optionalRole")}</h3>
+          <dl className="text-default-700 space-y-2 text-sm">
+            <dt className="font-medium">{t("institution")}</dt>
+            <dd>
+              <bdi lang={institution?.language}>{institution?.name ?? t("record.existingReference")}</bdi>
+            </dd>
+            <dt className="font-medium">{t("directory_proposals.role")}</dt>
+            <dd>
+              <bdi lang={proposedRole.language}>{proposedRole.role}</bdi>
+            </dd>
+            {proposedRole.starts_on && (
+              <>
+                <dt className="font-medium">{t("directoryTermStart")}</dt>
+                <dd>{formatCivil(proposedRole.starts_on, locale)}</dd>
+              </>
+            )}
+            {proposedRole.ends_on && (
+              <>
+                <dt className="font-medium">{t("directoryTermEnd")}</dt>
+                <dd>{formatCivil(proposedRole.ends_on, locale)}</dd>
+              </>
+            )}
+          </dl>
+        </section>
       )}
       {submission.state === "approved" && resultHref && (
         <Link href={resultHref} prefetch={false} className={quietButton}>

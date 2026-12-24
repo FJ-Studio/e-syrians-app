@@ -15,9 +15,11 @@ export default async function RecordPromisePage({ params }: { params: Promise<{ 
   const token = session?.user?.accessToken;
   const access = token ? await getContributionAccess(token, locale) : "guest";
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="space-y-5">
       <RecordHeading />
-      {access === "allowed" ? <PromiseRecordForm locale={locale} /> : <ContributionGate access={access} />}
+      <div className="max-w-4xl">
+        {access === "allowed" ? <PromiseRecordForm locale={locale} /> : <ContributionGate access={access} />}
+      </div>
     </div>
   );
 }

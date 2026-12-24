@@ -5,15 +5,13 @@ import {
   dueDay,
   groupBy,
   isComplete,
-  nextDueDay,
   overlapsDay,
+  type DeadlineTarget,
 } from "@/lib/promises/agenda";
 import type { ApiResult, CardsPage, DirectoryEntry, Page, PromiseCard, PromiseOptions } from "@/lib/promises/api";
 import {
-  assessments,
   browseLink,
   browseQuery,
-  deadlineStates,
   formatCivil,
   monthDays,
   PROMISES_PATH,
@@ -22,16 +20,10 @@ import {
 } from "@/lib/promises/browse";
 import type { Locale } from "@/lib/types/locale";
 import { useTranslations } from "next-intl";
-import {
-  control,
-  Pager,
-  primaryButton,
-  PromiseIcon,
-  PublicPromiseRow,
-  quietButton,
-  RetryNotice,
-  surface,
-} from "./presentation";
+import { PromiseFilters, PromiseListControls } from "./filters";
+import { Pager, PromiseIcon, PublicPromiseRow, quietButton, RetryNotice, surface } from "./presentation";
+import { ResponsiveDisclosure } from "./responsive-disclosure";
+import { PromiseSearch } from "./search";
 import { RecordPromiseLink } from "./submission-view";
 
 type Directory = {
@@ -46,6 +38,7 @@ export function PromiseBrowse({
   result,
   deadlineOrder,
   monthResult,
+  next,
   ...directory
 }: {
   browse: Browse;
@@ -53,6 +46,7 @@ export function PromiseBrowse({
   result: ApiResult<CardsPage>;
   deadlineOrder?: boolean;
   monthResult: ApiResult<CardsPage> | null;
+  next: DeadlineTarget | null;
 } & Directory) {
   const t = useTranslations("promise_tracker");
   const calendar = browse.view === "calendar";
@@ -68,7 +62,8 @@ export function PromiseBrowse({
   });
   const returnQuery = browseQuery(browse).toString();
   const page = result.kind === "ok" ? result.data : null;
-  const monthItems = monthResult?.kind === "ok" && isComplete(monthResult.data) ? monthResult.data.cards : null;
+  const monthItems = monthResult?.kind === "ok" ? monthResult.data.cards : null;
+  const completeMonth = monthResult?.kind === "ok" && isComplete(monthResult.data);
   const date = browse.day
     ? formatCivil(browse.day, locale, { dateStyle: "full" })
     : formatCivil(`${browse.month}-01`, locale, { month: "long", year: "numeric" });
@@ -79,19 +74,18 @@ export function PromiseBrowse({
     : page
       ? t("resultCount", { count: page.total })
       : t("list");
-  const next = calendar && monthItems && nextDueDay(monthItems, browse.day || browse.today);
   const elsewhere =
     browse.day && monthItems ? monthItems.filter(({ deadline }) => !overlapsDay(deadline, browse.day)) : [];
 
   return (
     <div className="space-y-5">
-      <div className="relative flex items-start justify-between gap-3">
+      <div className="relative flex flex-col items-start justify-between gap-3 sm:flex-row">
         <div className="min-w-0 flex-1">
-          <h1 className="text-foreground text-2xl font-bold sm:text-3xl">{t("title")}</h1>
-          <p className="text-default-600 mt-2 max-w-3xl text-sm leading-relaxed sm:text-base">{t("intro")}</p>
+          <h1 className="text-default-700 text-2xl font-bold sm:text-3xl">{t("title")}</h1>
+          <p className="text-foreground mt-2 max-w-3xl text-sm leading-relaxed sm:text-base">{t("intro")}</p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Filters key={returnQuery} browse={browse} locale={locale} {...directory} />
+          <PromiseFilters key={returnQuery} browse={browse} locale={locale} {...directory} />
           <RecordPromiseLink />
         </div>
       </div>
@@ -119,29 +113,66 @@ export function PromiseBrowse({
             </Link>
           ))}
         </nav>
-        <SearchForm browse={browse} locale={locale} />
+        <PromiseSearch
+          action={getPathname({ href: PROMISES_PATH, locale })}
+          label={t("searchPlaceholder")}
+          value={browse.q}
+          hidden={[...browseQuery(browse)].filter(([key]) => key !== "q" && key !== "page")}
+        />
         <FilterChips browse={browse} {...directory} />
       </div>
-      {!calendar && <ListControls browse={browse} deadlineOrder={deadlineOrder} />}
+      {!calendar && <PromiseListControls browse={browse} deadlineOrder={deadlineOrder} />}
 
       <div className={`${surface} shadow-small ${calendar ? "grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" : ""}`}>
-        {calendar && <Calendar browse={browse} locale={locale} items={monthItems} />}
+        {calendar && <Calendar browse={browse} locale={locale} items={monthItems} complete={completeMonth} />}
         <section
           aria-labelledby="promise-results"
           className={`min-w-0 space-y-4 p-4 sm:p-6 ${calendar ? "border-default-200 border-t lg:border-s lg:border-t-0" : ""}`}
         >
           <header className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="promise-results" className="text-foreground text-xl font-semibold">
-              {resultsTitle}
-            </h2>
-            {next && (
-              <Link
-                href={browseLink(browse, { day: next, page: null })}
-                prefetch={false}
-                className="bg-default-100 hover:bg-default-200 text-default-700 rounded-medium inline-flex min-h-9 items-center gap-1 px-2.5 text-xs font-semibold"
-              >
-                {t("nextDeadline")} <PromiseIcon name="forward" className="size-3 rtl:rotate-180" />
-              </Link>
+            <div className="flex min-w-0 items-center gap-3">
+              {calendar && browse.day && (
+                <span
+                  aria-hidden="true"
+                  className="bg-primary/10 text-primary dark:text-foreground rounded-medium grid size-12 shrink-0 content-center text-center text-xs"
+                >
+                  <span>{formatCivil(browse.day, locale, { month: "short" })}</span>
+                  <strong className="text-lg">{formatCivil(browse.day, locale, { day: "numeric" })}</strong>
+                </span>
+              )}
+              <div className="space-y-1">
+                <h2
+                  id="promise-results"
+                  className={!calendar && !page ? "sr-only" : "text-default-700 text-xl font-semibold"}
+                >
+                  {resultsTitle}
+                </h2>
+                {calendar && page && (
+                  <p className="text-default-600 text-sm">
+                    {browse.day
+                      ? t("dayResultCount", { shown: page.cards.length, total: page.total })
+                      : t("resultCount", { count: page.total })}
+                  </p>
+                )}
+              </div>
+            </div>
+            {calendar && (
+              <div className="flex flex-wrap gap-2">
+                {browse.day && (
+                  <Link href={browseLink(browse, { day: null, page: null })} prefetch={false} className={quietButton}>
+                    {t("clearSelectedDate")}
+                  </Link>
+                )}
+                {next && (
+                  <Link
+                    href={browseLink(browse, { month: next.month, day: next.day, page: null })}
+                    prefetch={false}
+                    className={quietButton}
+                  >
+                    {t("nextDeadline")} <PromiseIcon name="forward" className="size-3 rtl:rotate-180" />
+                  </Link>
+                )}
+              </div>
             )}
             {!calendar && page && page.cards.length > 0 && (
               <p className="text-default-600 text-sm">
@@ -153,11 +184,10 @@ export function PromiseBrowse({
               </p>
             )}
           </header>
-          {calendar && page && <p className="text-default-600 text-sm">{t("resultCount", { count: page.total })}</p>}
           {browse.invalidWindow ? (
             <p role="status">{t("invalidWindow")}</p>
           ) : !page ? (
-            <RetryNotice />
+            <RetryNotice framed={false} />
           ) : page.cards.length ? (
             <ResultRows
               items={page.cards}
@@ -168,7 +198,20 @@ export function PromiseBrowse({
             />
           ) : (
             <div className="border-default-200 space-y-3 border-t pt-4">
-              <p className="text-default-600">{calendar ? t("emptyCalendar") : t("emptyList")}</p>
+              <p className="text-default-600">
+                {calendar
+                  ? t(
+                      browse.day
+                        ? "emptyDay"
+                        : browse.q ||
+                            browse.assessment ||
+                            browse.deadlineState ||
+                            Object.values(browse.ids).some(Boolean)
+                          ? "emptyFilteredMonth"
+                          : "emptyMonth",
+                    )
+                  : t("emptyList")}
+              </p>
               {calendar && (
                 <Link href={listHref} prefetch={false} className={quietButton}>
                   {t("viewList")}
@@ -184,16 +227,12 @@ export function PromiseBrowse({
             />
           )}
           {page && elsewhere.length > 0 && (
-            <details className="border-default-200 group border-t pt-3">
-              <summary className="text-foreground flex min-h-9 cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-                <PromiseIcon name="down" className="group-open:rotate-180" />
-                {t("elsewhere")}{" "}
-                <span className="text-default-600 font-normal">
-                  ({new Intl.NumberFormat(locale).format(elsewhere.length)})
-                </span>
-              </summary>
+            <ResponsiveDisclosure
+              title={`${t("elsewhere")} (${new Intl.NumberFormat(locale).format(elsewhere.length)})`}
+              note={t("loadedMonthNote")}
+            >
               <Rows items={elsewhere} returnQuery={returnQuery} />
-            </details>
+            </ResponsiveDisclosure>
           )}
         </section>
       </div>
@@ -300,252 +339,6 @@ function RowGroup({
   );
 }
 
-function ListControls({ browse, deadlineOrder }: { browse: Browse; deadlineOrder?: boolean }) {
-  const t = useTranslations("promise_tracker");
-  const selectedSort = browse.sort === "deadline" && !deadlineOrder ? "newest" : browse.sort;
-  const groups = [
-    {
-      label: t("deadlineDates"),
-      value: browse.window
-        ? t("deadlineDates")
-        : browse.deadlineState
-          ? t(`deadlineStates.${browse.deadlineState}`)
-          : t("anyDate"),
-      options: [null, ...deadlineStates].map((state) => ({
-        value: state ? t(`deadlineStates.${state}`) : t("anyDate"),
-        href: browseLink(browse, { deadline_state: state, from: null, to: null, page: null, directory: null }),
-        current: !browse.window && !browse.invalidWindow && (browse.deadlineState ?? null) === state,
-      })),
-    },
-    {
-      label: t("sort"),
-      value: t(selectedSort === "deadline" ? "deadlineOrder" : selectedSort),
-      options: (["deadline", "newest", "oldest"] as const).map((sort) => ({
-        value: t(sort === "deadline" ? "deadlineOrder" : sort),
-        href: browseLink(browse, { sort: sort === "deadline" ? null : sort, page: null, directory: null }),
-        current: selectedSort === sort,
-      })),
-    },
-  ];
-  return (
-    <div className="grid gap-2 sm:flex sm:gap-3">
-      {groups.map(({ label, value, options }) => (
-        <details key={label + value} className="group relative grow sm:max-w-72">
-          <summary className="bg-default-100 hover:bg-default-200 focus-visible:outline-primary rounded-medium flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-1.5 text-sm focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
-            <span>
-              <span className="text-default-600 block text-xs">{label}</span>
-              {value}
-            </span>
-            <PromiseIcon name="down" className="group-open:rotate-180" />
-          </summary>
-          <ul className={`${surface} shadow-medium absolute inset-x-0 top-full z-10 mt-1 p-1 text-sm`}>
-            {options.map((option) => (
-              <li key={option.value}>
-                <Link
-                  href={option.href}
-                  prefetch={false}
-                  aria-current={option.current ? "true" : undefined}
-                  className="rounded-small hover:bg-default-100 aria-[current=true]:bg-primary/10 aria-[current=true]:text-primary block px-3 py-2"
-                >
-                  {option.value}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </details>
-      ))}
-    </div>
-  );
-}
-
-function SearchForm({ browse, locale }: { browse: Browse; locale: Locale }) {
-  const t = useTranslations("promise_tracker");
-  const rest = [...browseQuery(browse)].filter(([key]) => key !== "q" && key !== "page");
-  return (
-    <form
-      role="search"
-      action={getPathname({ href: PROMISES_PATH, locale })}
-      className="relative flex min-w-0 flex-[1_1_15rem] items-center sm:max-w-[22.5rem]"
-    >
-      {rest.map(([name, value]) => (
-        <input key={name} name={name} type="hidden" value={value} />
-      ))}
-      <label className="min-w-0 flex-1">
-        <span className="sr-only">{t("searchPlaceholder")}</span>
-        <input
-          name="q"
-          type="search"
-          maxLength={120}
-          defaultValue={browse.q}
-          placeholder={t("searchPlaceholder")}
-          className={`${control} bg-default-100 border-transparent ps-10`}
-        />
-      </label>
-      <button
-        className="text-default-600 hover:text-primary focus-visible:outline-primary rounded-small absolute inset-s-1 grid size-8 place-items-center focus-visible:outline-2"
-        aria-label={t("search")}
-      >
-        <PromiseIcon name="search" />
-      </button>
-    </form>
-  );
-}
-
-function Filters({ browse, locale, options, officials, institutions }: { browse: Browse; locale: Locale } & Directory) {
-  const t = useTranslations("promise_tracker");
-  const calendar = browse.view === "calendar";
-  const optionData = options.kind === "ok" ? options.data : null;
-  const officialData = officials.kind === "ok" ? officials.data : null;
-  const institutionData = institutions.kind === "ok" ? institutions.data : null;
-  const active =
-    Object.values(browse.ids).filter(Boolean).length +
-    Number(Boolean(browse.assessment)) +
-    Number(Boolean(browse.deadlineState)) +
-    Number(!calendar && Boolean(browse.window || browse.invalidWindow));
-  const formAction = getPathname({ href: PROMISES_PATH, locale });
-
-  return (
-    <details id="promise-filters" open={browse.directory || undefined} className="group scroll-mt-32">
-      <summary
-        aria-label={active ? t("activeFilters", { count: active }) : t("filters")}
-        className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:outline-primary rounded-medium grid size-10 cursor-pointer list-none place-items-center focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
-      >
-        <PromiseIcon name="filter" className="size-5" />
-      </summary>
-      <form
-        action={formAction}
-        className={`${surface} shadow-medium absolute inset-x-0 top-full z-20 mt-2 max-h-[min(65dvh,36rem)] space-y-4 overflow-auto overscroll-contain p-4`}
-      >
-        <h2 className="text-foreground font-semibold">{browse.directory ? t("directory") : t("filters")}</h2>
-        {!calendar && <input type="hidden" name="view" value="list" />}
-        {calendar && <input type="hidden" name="month" value={browse.month} />}
-        {calendar && browse.day && <input type="hidden" name="day" value={browse.day} />}
-        {browse.q && <input type="hidden" name="q" value={browse.q} />}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="space-y-1 text-sm font-medium">
-            <span>{t("assessment")}</span>
-            <select name="assessment" defaultValue={browse.assessment ?? ""} className={control}>
-              <option value="">{t("anyAssessment")}</option>
-              {assessments.map((value) => (
-                <option key={value} value={value}>
-                  {t(`assessments.${value}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="space-y-1 text-sm font-medium">
-            <span>{t("deadlineStatus")}</span>
-            <select name="deadline_state" defaultValue={browse.deadlineState ?? ""} className={control}>
-              <option value="">{t("anyDeadline")}</option>
-              {deadlineStates
-                .filter((value) => !calendar || value !== "undated")
-                .map((value) => (
-                  <option key={value} value={value}>
-                    {t(`deadlineStates.${value}`)}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <FilterSelect
-            label={t("subject")}
-            name="subject_id"
-            items={optionData?.subjects.items.map((item) => ({ id: item.id, label: item.label }))}
-            selected={browse.ids.subject_id}
-          />
-          <FilterSelect
-            label={t("area")}
-            name="area_id"
-            items={optionData?.areas.items.map((item) => ({ id: item.id, label: item.label }))}
-            selected={browse.ids.area_id}
-          />
-          <FilterSelect
-            label={t("official")}
-            name="official_id"
-            items={officialData?.officials.map((item) => ({ id: item.id, label: item.name }))}
-            selected={browse.ids.official_id}
-          />
-          <FilterSelect
-            label={t("institution")}
-            name="institution_id"
-            items={institutionData?.institutions.map((item) => ({ id: item.id, label: item.name }))}
-            selected={browse.ids.institution_id}
-          />
-          <label className="space-y-1 text-sm font-medium">
-            <span>{t("findOfficial")}</span>
-            <input
-              name="official_q"
-              type="search"
-              className={control}
-              defaultValue={browse.officialQuery}
-              maxLength={120}
-            />
-          </label>
-          <label className="space-y-1 text-sm font-medium">
-            <span>{t("findInstitution")}</span>
-            <input
-              name="institution_q"
-              type="search"
-              className={control}
-              defaultValue={browse.institutionQuery}
-              maxLength={120}
-            />
-          </label>
-          {!calendar && (
-            <>
-              <label className="space-y-1 text-sm font-medium">
-                <span>{t("fromDate")}</span>
-                <input
-                  type="date"
-                  name="from"
-                  max="9999-12-31"
-                  min="1000-01-01"
-                  className={control}
-                  defaultValue={browse.window?.from}
-                />
-              </label>
-              <label className="space-y-1 text-sm font-medium">
-                <span>{t("toDate")}</span>
-                <input
-                  type="date"
-                  name="to"
-                  max="9999-12-31"
-                  min="1000-01-01"
-                  className={control}
-                  defaultValue={browse.window?.to}
-                />
-              </label>
-              <label className="space-y-1 text-sm font-medium">
-                <span>{t("sort")}</span>
-                <select name="sort" defaultValue={browse.sort} className={control}>
-                  <option value="deadline">{t("deadlineOrder")}</option>
-                  <option value="newest">{t("newest")}</option>
-                  <option value="oldest">{t("oldest")}</option>
-                </select>
-              </label>
-            </>
-          )}
-        </div>
-        {(!optionData || !officialData || !institutionData) && (
-          <p role="status" className="text-default-600 text-sm">
-            {t("filterError")}
-          </p>
-        )}
-        <p className="text-default-600 text-sm">{t("directorySearchHint")}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <button className={primaryButton}>{t("applyFilters")}</button>
-          <Link
-            href={calendar ? `${PROMISES_PATH}?month=${browse.month}` : `${PROMISES_PATH}?view=list`}
-            prefetch={false}
-            className={quietButton}
-          >
-            {t("clearFilters")}
-          </Link>
-        </div>
-      </form>
-    </details>
-  );
-}
-
 function FilterChips({ browse, options, officials, institutions }: { browse: Browse } & Directory) {
   const t = useTranslations("promise_tracker");
   const optionData = options.kind === "ok" ? options.data : null;
@@ -584,7 +377,7 @@ function FilterChips({ browse, options, officials, institutions }: { browse: Bro
             href={browseLink(browse, { [key]: null, ...extra, page: null })}
             aria-label={t("removeFilter", { label })}
             prefetch={false}
-            className="bg-primary/10 text-primary hover:bg-primary/15 inline-flex min-h-8 items-center gap-2 rounded-full px-3 text-sm"
+            className="bg-primary/10 text-primary dark:text-foreground hover:bg-primary/15 inline-flex min-h-8 items-center gap-2 rounded-full px-3 text-sm"
           >
             <bdi>{label}</bdi> <PromiseIcon name="close" className="size-3" />
           </Link>
@@ -594,113 +387,144 @@ function FilterChips({ browse, options, officials, institutions }: { browse: Bro
   );
 }
 
-function FilterSelect({
-  label,
-  name,
-  items = [],
-  selected,
+function Calendar({
+  browse,
+  locale,
+  items,
+  complete,
 }: {
-  label: string;
-  name: string;
-  items?: { id: string; label: string }[];
-  selected: string;
+  browse: Browse;
+  locale: Locale;
+  items: PromiseCard[] | null;
+  complete: boolean;
 }) {
   const t = useTranslations("promise_tracker");
-  return (
-    <label className="space-y-1 text-sm font-medium">
-      <span>{label}</span>
-      <select name={name} defaultValue={selected} className={control}>
-        <option value="">{t("any")}</option>
-        {selected && !items.some((item) => item.id === selected) && <option value={selected}>{t("selected")}</option>}
-        {items.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-function Calendar({ browse, locale, items }: { browse: Browse; locale: Locale; items: PromiseCard[] | null }) {
-  const t = useTranslations("promise_tracker");
-  const title = formatCivil(`${browse.month}-01`, locale, { month: "long", year: "numeric" });
+  const title = formatCivil(browse.month + "-01", locale, { month: "long", year: "numeric" });
   const { firstDay, days } = monthDays(browse.month, 0);
-  const linkToMonth = (amount: number) => {
-    const month = shiftMonth(browse.month, amount);
-    return month ? browseLink(browse, { month, day: null, page: null }) : null;
-  };
-  const prev = linkToMonth(-1);
-  const next = linkToMonth(1);
   const number = new Intl.NumberFormat(locale);
+  const monthOnly = items?.filter(({ deadline }) => deadline.type === "month").length ?? 0;
+  const rangeDays = new Set(
+    days.filter((day) => items?.some(({ deadline }) => deadline.type === "range" && overlapsDay(deadline, day))),
+  );
+  const calendarControl =
+    "inline-flex min-h-8 items-center justify-center rounded-full bg-default/40 px-3 text-sm font-medium text-default-700 hover:bg-default/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
   return (
     <section aria-label={t("calendar")} className="min-w-0 space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-foreground text-xl font-semibold">{title}</h2>
-        <div className="flex gap-2">
-          {prev && (
-            <Link href={prev} prefetch={false} className={quietButton} aria-label={t("previousMonth")}>
-              <PromiseIcon name="back" className="rtl:rotate-180" />
-            </Link>
-          )}
-          {next && (
-            <Link href={next} prefetch={false} className={quietButton} aria-label={t("nextMonth")}>
-              <PromiseIcon name="forward" className="rtl:rotate-180" />
-            </Link>
-          )}
+        <h2 className="text-default-700 text-base font-semibold sm:text-lg">{title}</h2>
+        <div className="flex items-center gap-1">
+          <Link
+            href={browseLink(browse, { month: browse.today.slice(0, 7), day: browse.today, page: null })}
+            prefetch={false}
+            className={calendarControl}
+          >
+            {t("today")}
+          </Link>
+          {([-1, 1] as const).map((amount) => {
+            const month = shiftMonth(browse.month, amount);
+            return (
+              month && (
+                <Link
+                  key={amount}
+                  href={browseLink(browse, { month, day: null, page: null })}
+                  prefetch={false}
+                  className="bg-default/40 text-default-700 hover:bg-default/60 focus-visible:outline-primary inline-grid size-8 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
+                  aria-label={t(amount < 0 ? "previousMonth" : "nextMonth")}
+                >
+                  <PromiseIcon name={amount < 0 ? "back" : "forward"} className="rtl:rotate-180" />
+                </Link>
+              )
+            );
+          })}
         </div>
       </div>
-      <div className="grid grid-cols-7 gap-1 text-center sm:gap-2">
+      <div className="grid grid-cols-7 gap-x-0 gap-y-1 text-center" data-calendar-rows="6">
         {Array.from({ length: 7 }, (_, i) => (
-          <span key={i} aria-hidden="true" className="text-default-600 py-1 text-xs font-medium">
-            {formatCivil(`2024-01-0${i + 1}`, locale, { weekday: "short" }).replace(/\.$/, "") === ""
-              ? ""
-              : formatCivil(i === 0 ? "2023-12-31" : `2024-01-0${i}`, locale, { weekday: "short" })}
+          <span key={i} aria-hidden="true" className="text-default-500 pb-2 text-xs font-medium">
+            <span className="sm:hidden">
+              {formatCivil(i === 0 ? "2023-12-31" : "2024-01-0" + i, locale, {
+                weekday: locale === "ar" ? "narrow" : "short",
+              })}
+            </span>
+            <span className="hidden sm:inline">
+              {formatCivil(i === 0 ? "2023-12-31" : "2024-01-0" + i, locale, { weekday: "short" })}
+            </span>
           </span>
         ))}
-        {Array.from({ length: firstDay }, (_, i) => (
-          <span key={`gap-${i}`} aria-hidden="true" />
-        ))}
-        {days.map((day) => {
+        {Array.from({ length: 42 }, (_, index) => {
+          const day = days[index - firstDay];
+          if (!day) return <span key={"gap-" + index} aria-hidden="true" className="min-h-10" />;
           const count = items?.filter(({ deadline }) => dueDay(deadline) === day).length ?? 0;
-          const inWindow = items?.some(({ deadline }) => deadline.type === "range" && overlapsDay(deadline, day));
+          const inWindow = rangeDays.has(day);
+          const rangeStart = inWindow && (index % 7 === 0 || !rangeDays.has(days[index - firstDay - 1] ?? ""));
+          const rangeEnd = inWindow && (index % 7 === 6 || !rangeDays.has(days[index - firstDay + 1] ?? ""));
           const date = formatCivil(day, locale, { dateStyle: "full" });
+          const selected = browse.day === day;
+          const today = browse.today === day;
           return (
             <Link
               key={day}
               href={browseLink(browse, { day, page: null })}
               prefetch={false}
-              aria-current={browse.day === day ? "date" : undefined}
+              aria-current={selected ? "date" : undefined}
+              data-calendar-day={day}
               aria-label={
-                count ? `${date} · ${t("resultCount", { count })}` : inWindow ? `${date} · ${t("duringWindow")}` : date
+                count ? date + " · " + t("resultCount", { count }) : inWindow ? date + " · " + t("duringWindow") : date
               }
-              className={
-                "rounded-medium focus-visible:outline-primary relative flex min-h-10 items-center justify-center border pb-1 text-sm font-medium focus-visible:outline-2 sm:min-h-11 " +
-                (browse.day === day
-                  ? "bg-primary text-primary-foreground border-transparent"
-                  : day === browse.today
-                    ? "border-primary text-primary hover:bg-primary/10"
-                    : inWindow
-                      ? "border-primary/35 bg-primary/5 text-foreground hover:bg-primary/10 border-dashed"
-                      : count
-                        ? "bg-primary/10 text-primary hover:bg-primary/15 border-transparent"
-                        : "text-foreground hover:bg-default-100 border-transparent")
-              }
+              className="group relative flex min-h-10 items-center justify-center rounded-full text-sm focus-visible:outline-none"
             >
-              {number.format(Number(day.slice(-2)))}
-              {count > 0 && (
-                <span aria-hidden="true" className="absolute bottom-1.5 size-1.5 rounded-full bg-current" />
+              {inWindow && (
+                <span
+                  aria-hidden="true"
+                  data-range-start={rangeStart ? day : undefined}
+                  data-range-end={rangeEnd ? day : undefined}
+                  className={`bg-primary/10 absolute inset-x-0 top-0.5 h-9 ${rangeStart ? "rounded-s-full" : ""} ${rangeEnd ? "rounded-e-full" : ""}`}
+                />
               )}
+              <span
+                className={
+                  "group-focus-visible:outline-primary relative z-10 grid size-9 place-items-center rounded-full font-medium group-focus-visible:outline-2 group-focus-visible:outline-offset-2 " +
+                  (selected
+                    ? "bg-primary text-primary-foreground font-semibold"
+                    : count
+                      ? "bg-primary/10 text-primary dark:text-foreground group-hover:bg-primary/15 font-semibold"
+                      : "text-foreground group-hover:bg-default/50") +
+                  (today && !selected ? " ring-primary ring-1 ring-inset" : "")
+                }
+              >
+                {number.format(Number(day.slice(-2)))}
+                {count > 0 && (
+                  <span aria-hidden="true" className="absolute bottom-0.5 size-1 rounded-full bg-current" />
+                )}
+              </span>
             </Link>
           );
         })}
       </div>
       {items === null && <p className="text-default-600 text-xs">{t("calendarMarkersUnavailable")}</p>}
-      {items?.some(({ deadline }) => deadline.type === "month") && (
-        <p className="bg-primary/5 text-primary rounded-medium border-primary/20 border px-3 py-2 text-xs">
-          {t("monthPrecision", { month: formatCivil(`${browse.month}-01`, locale, { month: "long" }) })}
-        </p>
+      {items && !complete && <p className="text-default-600 text-xs">{t("loadedMonthNote")}</p>}
+      {monthOnly > 0 && (
+        <div className="border-default-200 text-default-700 flex items-center justify-between gap-3 border-t pt-3 text-xs sm:text-sm">
+          <span>{t("monthPrecision", { month: formatCivil(browse.month + "-01", locale, { month: "long" }) })}</span>
+          <span className="bg-default/40 inline-grid min-w-6 shrink-0 place-items-center rounded-full px-1.5 py-0.5 text-xs font-semibold">
+            {number.format(monthOnly)}
+          </span>
+        </div>
       )}
+      <ul aria-label={t("calendarLegend")} className="text-default-600 flex flex-wrap gap-x-4 gap-y-2 text-xs">
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="bg-primary size-1.5 rounded-full" />
+          {t("exactMarker")}
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="bg-primary/15 h-2.5 w-5 rounded-full" />
+          {t("windowMarker")}
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="border-primary size-3 rounded-full border" />
+          {t("today")}
+        </li>
+      </ul>
       <div className="border-default-200 flex flex-wrap gap-2 border-t pt-3">
         <Link
           href={browseLink(browse, { day: null, page: null })}
@@ -709,13 +533,6 @@ function Calendar({ browse, locale, items }: { browse: Browse; locale: Locale; i
           className={quietButton}
         >
           {t("wholeMonth")}
-        </Link>
-        <Link
-          href={browseLink(browse, { month: browse.today.slice(0, 7), day: browse.today, page: null })}
-          prefetch={false}
-          className={quietButton}
-        >
-          {t("today")}
         </Link>
       </div>
     </section>

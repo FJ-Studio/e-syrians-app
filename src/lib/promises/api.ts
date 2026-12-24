@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/types/locale";
+import { isComplete, nextDeadlineTarget } from "./agenda";
 import { apiBrowseQuery, type Assessment, type Browse, type DeadlineState } from "./browse";
 import type { DirectoryKind } from "./directory";
 
@@ -161,6 +162,30 @@ export async function getPromiseCards(browse: Browse, locale: Locale, perPage = 
   if (response.kind !== "ok") return response;
   const cards = "entries" in response.data ? response.data.entries : response.data.promises;
   return Array.isArray(cards) ? { kind: "ok", data: { ...response.data, cards } } : { kind: "error" };
+}
+
+/** Bounded lookahead for an empty month. Never infer a nearest deadline from an incomplete page. */
+export async function getNextPromiseDeadline(browse: Browse, locale: Locale, after: string) {
+  const start = new Date(`${after}T00:00:00Z`);
+  start.setUTCDate(start.getUTCDate() + 1);
+  if (start.getUTCFullYear() > 9999) return null;
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + 365);
+  const result = await getPromiseCards(
+    {
+      ...browse,
+      view: "calendar",
+      day: "",
+      page: 1,
+      window: {
+        from: start.toISOString().slice(0, 10),
+        to: end.getUTCFullYear() > 9999 ? "9999-12-31" : end.toISOString().slice(0, 10),
+      },
+    },
+    locale,
+    100,
+  );
+  return result.kind === "ok" && isComplete(result.data) ? nextDeadlineTarget(result.data.cards, after) : null;
 }
 
 export const getPromiseDetail = (id: string, locale: Locale) => read<PromiseDetail>(`/promises/${id}`, locale);

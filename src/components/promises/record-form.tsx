@@ -9,7 +9,6 @@ import {
   draftValues,
   isEditableDraft,
   MAX_PROMISE_ITEMS,
-  MY_PROMISE_SUBMISSIONS,
   promiseSubmissionHref,
   relativeUnits,
   type DraftDetail,
@@ -23,7 +22,7 @@ import { useTranslations } from "next-intl";
 import { useRef, useState, type FormEvent } from "react";
 import { PromisePartyPicker } from "./party-picker";
 import { panel } from "./presentation";
-import { RecordDate, RecordMonth, RecordYear } from "./record-fields";
+import { RecordDate, RecordLanguage, RecordMonth, RecordYear } from "./record-fields";
 import { ReviewFeedback, SubmissionStatus } from "./submission-view";
 
 type Notice =
@@ -86,7 +85,7 @@ export function PromiseRecordForm({
     event.preventDefault();
     if (writing.current || locked) return;
     const button = (event.nativeEvent as SubmitEvent).submitter;
-    const submit = button?.getAttribute("data-intent") === "submit" && Boolean(receipt);
+    const submit = button?.getAttribute("data-intent") === "submit";
     setNotice(undefined);
     setIssues([]);
     const draft = buildDraftPayload(values, submit, savedPayload);
@@ -121,7 +120,7 @@ export function PromiseRecordForm({
         setReceipt(current);
         setSavedValues(values);
         setSavedPayload(draft.payload);
-        if (!receipt) {
+        if (!receipt && !submit) {
           setNotice("saved");
           router.replace(promiseSubmissionHref(current.id), { scroll: false });
           return;
@@ -142,6 +141,7 @@ export function PromiseRecordForm({
       }
       setReceipt(submitted.receipt);
       setNotice("submitted");
+      if (!receipt) router.replace(promiseSubmissionHref(submitted.receipt.id), { scroll: false });
     } finally {
       setBusy(false);
       writing.current = false;
@@ -168,8 +168,8 @@ export function PromiseRecordForm({
         {(notice === "saved" || notice === "submitted") && <p className="text-default-700 text-sm">{t(notice)}</p>}
       </div>
       {initial && !locked && <ReviewFeedback submission={initial} />}
-      <fieldset disabled={disabled} className="min-w-0 space-y-5">
-        <section className={`${panel} space-y-4`} aria-labelledby="promise-statement">
+      <fieldset disabled={disabled} className={`${panel} min-w-0 space-y-6`}>
+        <section className="space-y-4" aria-labelledby="promise-statement">
           <h2 id="promise-statement" className="text-foreground text-lg font-semibold">
             {t("statement")}
           </h2>
@@ -178,6 +178,7 @@ export function PromiseRecordForm({
             label={t("promiseTitle")}
             classNames={{ input: "[unicode-bidi:plaintext]" }}
             maxLength={160}
+            isRequired
             isInvalid={issues.includes("title")}
           />
           <Textarea
@@ -186,6 +187,7 @@ export function PromiseRecordForm({
             classNames={{ input: "[unicode-bidi:plaintext]" }}
             minRows={6}
             maxLength={10_000}
+            isRequired
             isInvalid={issues.includes("text")}
           />
           <div className="sm:max-w-[calc(50%-0.375rem)]">
@@ -197,14 +199,9 @@ export function PromiseRecordForm({
               invalid={issues.includes("statementOn")}
             />
           </div>
-          <datalist id="promise-language-tags">
-            {["ar", "en", "ku", "fr", "tr", "de", "es"].map((code) => (
-              <option key={code} value={code} label={new Intl.DisplayNames(locale, { type: "language" }).of(code)} />
-            ))}
-          </datalist>
         </section>
 
-        <section className={`${panel} space-y-4`} aria-labelledby="promise-deadline">
+        <section className="border-default-200 space-y-4 border-t pt-6" aria-labelledby="promise-deadline">
           <h2 id="promise-deadline" className="text-foreground text-lg font-semibold">
             {t("deadline")}
           </h2>
@@ -296,30 +293,28 @@ export function PromiseRecordForm({
               classNames={{ input: "[unicode-bidi:plaintext]" }}
             />
             {values.deadlineQuote && (
-              <Input
-                {...field("deadlineLanguage")}
+              <RecordLanguage
+                value={values.deadlineLanguage}
+                change={(value) => setField("deadlineLanguage", value)}
+                disabled={disabled}
                 label={t("deadlineLanguage")}
-                dir="ltr"
-                maxLength={63}
-                placeholder={t("languageExample")}
-                isInvalid={issues.includes("deadline")}
+                invalid={issues.includes("deadline")}
               />
             )}
           </div>
         </section>
 
-        <section className={`${panel} space-y-4`} aria-labelledby="promise-sources">
+        <section className="border-default-200 space-y-4 border-t pt-6" aria-labelledby="promise-sources">
           <h2 id="promise-sources" className="text-foreground text-lg font-semibold">
             {t("sources")}
           </h2>
           <p className="text-default-600 text-sm">{t("sourceHelp")}</p>
           {values.sources.map((source, index) => (
-            <div key={index} className="border-default-200 rounded-medium grid gap-3 border p-3 sm:grid-cols-2">
+            <div key={index} className="grid gap-3 sm:grid-cols-2">
               {(
                 [
                   ["url", "sourceUrl", "url", 2048],
                   ["publisher", "publisher", "text", 160],
-                  ["source_language", "sourceLanguage", "text", 63],
                 ] as const
               ).map(([key, label, type, maxLength]) => (
                 <Input
@@ -329,7 +324,7 @@ export function PromiseRecordForm({
                   value={source[key]}
                   classNames={{ input: key === "publisher" ? "[unicode-bidi:plaintext]" : "[direction:ltr]" }}
                   maxLength={maxLength}
-                  placeholder={key === "source_language" ? t("languageExample") : undefined}
+                  isRequired
                   isDisabled={disabled}
                   isInvalid={issues.includes("source")}
                   onValueChange={(value) => {
@@ -341,6 +336,18 @@ export function PromiseRecordForm({
                   }}
                 />
               ))}
+              <RecordLanguage
+                label={t("sourceLanguage")}
+                value={source.source_language}
+                change={(value) =>
+                  setField(
+                    "sources",
+                    values.sources.map((entry, i) => (i === index ? { ...entry, source_language: value } : entry)),
+                  )
+                }
+                disabled={disabled}
+                invalid={issues.includes("source")}
+              />
               <div className="flex items-end sm:justify-end">
                 <Button
                   variant="flat"
@@ -368,7 +375,7 @@ export function PromiseRecordForm({
           </Button>
         </section>
 
-        <section className={`${panel} space-y-3`} aria-labelledby="promise-parties">
+        <section className="border-default-200 space-y-3 border-t pt-6" aria-labelledby="promise-parties">
           <h2 id="promise-parties" className="text-foreground text-lg font-semibold">
             {t("parties")}
           </h2>
@@ -410,28 +417,12 @@ export function PromiseRecordForm({
         <div className="space-y-3">
           <p className="text-default-600 text-sm">{t(receipt ? "beforeSubmit" : "saveFirst")}</p>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              color={receipt ? "default" : "primary"}
-              variant={receipt ? "flat" : "solid"}
-              type="submit"
-              data-intent="save"
-              isDisabled={busy}
-              isLoading={busy}
-            >
+            <Button variant="flat" type="submit" data-intent="save" isDisabled={busy} isLoading={busy}>
               {t(busy ? "saving" : "save")}
             </Button>
-            {receipt && (
-              <Button color="primary" type="submit" data-intent="submit" isDisabled={busy}>
-                {t("submit")}
-              </Button>
-            )}
-            <Link
-              href={MY_PROMISE_SUBMISSIONS}
-              prefetch={false}
-              className="text-primary rounded px-3 py-2 text-sm hover:underline"
-            >
-              {t("mySubmissions")}
-            </Link>
+            <Button color="primary" type="submit" data-intent="submit" isDisabled={busy}>
+              {t("submit")}
+            </Button>
           </div>
         </div>
       )}

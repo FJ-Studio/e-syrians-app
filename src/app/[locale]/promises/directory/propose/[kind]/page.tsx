@@ -41,13 +41,15 @@ export default async function DirectoryProposalPage({
       : [];
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="space-y-5">
       <DirectoryProposalHeading kind={kind} official={official} institution={institution} />
-      {access === "allowed" ? (
-        <DirectoryProposalForm locale={locale} kind={kind} official={official} institution={institution} />
-      ) : (
-        <ContributionGate access={access} variant="directory" />
-      )}
+      <div className="max-w-3xl">
+        {access === "allowed" ? (
+          <DirectoryProposalForm locale={locale} kind={kind} official={official} institution={institution} />
+        ) : (
+          <ContributionGate access={access} variant="directory" />
+        )}
+      </div>
     </div>
   );
 }

@@ -72,7 +72,7 @@ export function PromiseDetailView({
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-[1_1_30rem] space-y-2">
           <p className="text-default-600 text-sm">{languageHeading(t("originalTitle"), titleLanguage, locale)}</p>
-          <h1 lang={titleLanguage} dir="auto" className="text-foreground text-2xl font-bold break-words sm:text-3xl">
+          <h1 lang={titleLanguage} dir="auto" className="text-default-700 text-2xl font-bold break-words sm:text-3xl">
             {detail.original.title}
           </h1>
           <ResponsibleParties parties={detail.responsibilities} />

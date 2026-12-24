@@ -203,6 +203,153 @@ describe("directory proposal drafts", () => {
   });
 });
 
+describe("combined person-and-role proxy", () => {
+  const role = { institution_id: actor.uuid, role: "Library director", language: "ku", starts_on: null, ends_on: null };
+  const person = {
+    type: "official",
+    name: "Fictional Salma",
+    language: "ar",
+    name_translations: [],
+    office_term: role,
+  };
+  const current = {
+    ...draft,
+    kind: "official",
+    state: "changes_requested",
+    submitted_at: "2026-01-01",
+    payload: person,
+  };
+
+  it("forwards one combined draft with only the supported child fields", async () => {
+    fetchMock.mockResolvedValueOnce(ok({ ...current, state: "draft" }, 201));
+    const response = await write({
+      ...body,
+      kind: "official",
+      payload: {
+        ...person,
+        state: "approved",
+        office_term: { ...role, official_id: id, ref: "private", state: "approved" },
+      },
+    });
+    expect(response.status).toBe(201);
+    expect(fetchMock.mock.calls).toHaveLength(1);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${api}/promise-directory-submissions`);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      ...person,
+      recaptcha_token: "fixture-captcha",
+    });
+    expect(await response.json()).toEqual({
+      success: true,
+      data: { id, version: 2, state: "draft", submitted_at: "2026-01-01", updated_at: null },
+    });
+  });
+
+  it("edits and resubmits one owned changes-requested draft using its new version", async () => {
+    const revised = {
+      ...current,
+      version: 3,
+      submitted_at: null,
+      payload: { ...person, office_term: { ...role, role: "Revised director" } },
+    };
+    fetchMock
+      .mockResolvedValueOnce(ok(current))
+      .mockResolvedValueOnce(ok(revised))
+      .mockResolvedValueOnce(ok(revised))
+      .mockResolvedValueOnce(ok({ ...revised, state: "pending_review" }));
+    expect(
+      (
+        await write({
+          ...body,
+          kind: "official",
+          id,
+          version: 2,
+          payload: { office_term: revised.payload.office_term },
+        })
+      ).status,
+    ).toBe(200);
+    expect((await write({ ...body, kind: "official", id, version: 3, action: "submit" })).status).toBe(200);
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({
+      type: "official",
+      office_term: revised.payload.office_term,
+      expected_version: 2,
+      recaptcha_token: "fixture-captcha",
+    });
+    expect(fetchMock.mock.calls[3][0]).toBe(`${api}/promise-contributions/${id}/submit`);
+    expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toEqual({
+      expected_version: 3,
+      recaptcha_token: "fixture-captcha",
+    });
+  });
+
+  it("preserves explicit removal, including Laravel's empty translation list in the response", async () => {
+    fetchMock
+      .mockResolvedValueOnce(ok(current))
+      .mockResolvedValueOnce(ok({ ...current, version: 3, payload: { ...person, office_term: null } }));
+    expect(
+      (
+        await write({
+          ...body,
+          kind: "official",
+          id,
+          version: 2,
+          payload: { office_term: null, name_translations: {} },
+        })
+      ).status,
+    ).toBe(200);
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({
+      type: "official",
+      office_term: null,
+      name_translations: {},
+      expected_version: 2,
+      recaptcha_token: "fixture-captcha",
+    });
+  });
+
+  it("omits an untouched role from PATCH so the API keeps it", async () => {
+    fetchMock.mockResolvedValueOnce(ok(current)).mockResolvedValueOnce(ok({ ...current, version: 3 }));
+    expect(
+      (await write({ ...body, kind: "official", id, version: 2, payload: { name: "Revised Salma" } })).status,
+    ).toBe(200);
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).not.toHaveProperty("office_term");
+  });
+
+  it("returns nested validation fields without private upstream details", async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        {
+          success: false,
+          messages: {
+            "office_term.institution_id": ["Private detail"],
+            "office_term.ends_on": ["Private date"],
+            internal_debug: ["secret"],
+          },
+        },
+        { status: 422 },
+      ),
+    );
+    const response = await write({ ...body, kind: "official", payload: person });
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({
+      success: false,
+      fields: ["office_term.institution_id", "office_term.ends_on"],
+    });
+  });
+
+  it.each(["institution", "office_term"])("does not allow the combined child on a %s draft", async (kind) => {
+    const payload = {
+      type: kind,
+      language: "ar",
+      name: "Fictional institution",
+      role: "Director",
+      official_id: id,
+      institution_id: actor.uuid,
+    };
+    fetchMock.mockResolvedValueOnce(ok({ ...draft, kind, payload }));
+    expect((await write({ ...body, kind, payload: { ...payload, office_term: role } })).status).toBe(200);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).not.toHaveProperty("office_term");
+  });
+});
+
 describe("timeline revisions", () => {
   const timeline = {
     ...draft,

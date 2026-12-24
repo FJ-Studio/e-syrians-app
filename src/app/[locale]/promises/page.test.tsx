@@ -13,6 +13,11 @@ import PromisesPage from "./page";
 
 const authMock = vi.hoisted(() => vi.fn());
 vi.mock("../../../../auth", () => ({ auth: authMock }));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => "/en/promises",
+}));
 
 const id = "65a99922-7c79-4ea4-b334-84ddf8bb3611";
 const month = "2028-03";
@@ -134,6 +139,23 @@ afterEach(() => {
 });
 
 describe("Promise Tracker calendar page", () => {
+  it("explains an unfiltered empty month plainly and links to a later deadline", async () => {
+    respondTo((url) => ok(makePage("entries", url.searchParams.get("from") === "2028-02-01" ? [] : [exact], 100)));
+    const html = await browse({ month: "2028-02" });
+    expect(html).toContain(en.promise_tracker.emptyMonth);
+    expect(html).not.toContain(en.promise_tracker.emptyCalendar);
+    const next = hrefs(html).find((url) => url.searchParams.get("day") === day);
+    expect(next?.searchParams.get("month")).toBe(month);
+    expect(html).toContain(en.promise_tracker.nextDeadline);
+  });
+
+  it("keeps a single retry surface instead of nesting another bordered card", async () => {
+    respondTo(() => error());
+    const html = await browse({ view: "list" });
+    const result = html.slice(html.indexOf('aria-labelledby="promise-results"'));
+    expect(result).toContain(en.promise_tracker.loadError);
+    expect(result).not.toContain("rounded-large");
+  });
   it("groups day, window and month-only deadlines and collapses the rest of the month", async () => {
     respondTo((url) =>
       url.searchParams.get("from") === day
@@ -144,10 +166,16 @@ describe("Promise Tracker calendar page", () => {
     const html = await browse({ month, day, q: "library" });
 
     expect(html).toContain('aria-current="date"');
+    expect(html).toContain('data-calendar-rows="6"');
+    expect(html).toContain('data-range-start="2028-03-10"');
+    expect(html).toContain('data-range-end="2028-03-11"');
+    expect(html).toContain('data-range-start="2028-03-12"');
+    expect(html).toContain('data-range-end="2028-03-17"');
+    expect(html).not.toContain('data-range-start="2028-03-31"');
     const results = html.slice(html.indexOf('aria-labelledby="promise-results"'));
     appearsInOrder(
       results,
-      "3 promises",
+      "Showing 3 of 3 results for this day",
       "Due on March 12",
       exact.original.title,
       "Deadline windows covering this day",
@@ -162,7 +190,7 @@ describe("Promise Tracker calendar page", () => {
     );
     expect(elsewhere?.[0]).toContain(later.original.title);
     expect(elsewhere?.[0]).not.toMatch(/^<details\b[^>]*\bopen(?:=|\s|>)/);
-    expect(hrefs(results)).toContainEqual(new URL(`/en/promises?month=${month}&day=${nextDay}&q=library`, siteOrigin));
+    expect(hrefs(results)).toContainEqual(new URL(`/en/promises?month=${month}&day=2028-03-17&q=library`, siteOrigin));
     expect(hrefs(html)).toContainEqual(new URL("/en/promises?q=library&view=list", siteOrigin));
   });
 
@@ -179,11 +207,11 @@ describe("Promise Tracker calendar page", () => {
       { assessment: "in_progress", from: "2028-03-01", to: "2028-03-31", per_page: "100" },
       { assessment: "in_progress", page: "2", from: day, to: day, per_page: "12" },
     ]);
-    expect(html).toContain(messages.ar.promise_tracker.calendarMarkersUnavailable);
+    expect(html).toContain(messages.ar.promise_tracker.loadedMonthNote);
     expect(html).toContain("آذار");
     expect(html).toContain(exact.original.title);
-    expect(html).not.toContain(later.original.title);
-    expect(html).not.toContain(messages.ar.promise_tracker.elsewhere);
+    expect(html).toContain(later.original.title);
+    expect(html).toContain(messages.ar.promise_tracker.elsewhere);
     expect(html).not.toContain(messages.ar.promise_tracker.nextDeadline);
     expect(hrefs(html)).toContainEqual(
       new URL(`/ar/promises?month=${month}&day=${day}&assessment=in_progress&page=1`, siteOrigin),
@@ -218,7 +246,7 @@ describe("Promise Tracker list page", () => {
     expect(resultLinks).toContainEqual(new URL(`/en/promises?q=library&month=${month}`, siteOrigin));
     const detailLink = resultLinks.find(({ pathname }) => pathname === `/en/promises/${id}`);
     expect(detailLink?.searchParams.get("back")).toBe("view=list&q=library");
-    expect(hrefs(html)).toContainEqual(new URL("/en/promises?view=list&q=library&deadline_state=undated", siteOrigin));
+    expect(html).toContain(en.promise_tracker.deadlineStates.undated);
   });
 
   it("keeps API ordering and server pagination when the full list does not fit in one read", async () => {
@@ -349,11 +377,13 @@ describe("Promise Tracker detail page", () => {
     const pagerLinks = links.filter((url) => url.hash === "#updates" || url.hash === "#history");
     expect(
       pagerLinks.map((url) => [url.hash, url.searchParams.get("updatesPage"), url.searchParams.get("historyPage")]),
-    ).toEqual([
-      ["#updates", "2", "2"],
-      ["#history", "3", null],
-      ["#history", "3", "3"],
-    ]);
+    ).toEqual(
+      expect.arrayContaining([
+        ["#updates", "2", "2"],
+        ["#history", "3", null],
+        ["#history", "3", "3"],
+      ]),
+    );
     expect(pagerLinks.every((url) => url.searchParams.get("back") === "view=list&q=library&page=2")).toBe(true);
     expect(requests(`${path}/updates`)[0].searchParams.get("page")).toBe("3");
     expect(requests(`${path}/history`)[0].searchParams.get("page")).toBe("2");

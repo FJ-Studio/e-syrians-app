@@ -57,6 +57,46 @@ export function RecordDate({
   );
 }
 
+export function RecordLanguage({
+  label,
+  value,
+  change,
+  disabled,
+  invalid,
+}: {
+  label: string;
+  value: string;
+  change: (value: string) => void;
+  disabled: boolean;
+  invalid?: boolean;
+}) {
+  const locale = useLocale();
+  const t = useTranslations("promise_tracker.directory_proposals");
+  const names = new Intl.DisplayNames(locale, { type: "language" });
+  const codes = [...new Set(["und", "ar", "en", "ku", "fr", "de", "tr", "es", ...(value ? [value] : [])])];
+  const labelFor = (code: string) => {
+    try {
+      return code === "und" ? t("unspecifiedLanguage") : (names.of(code) ?? code);
+    } catch {
+      return code;
+    }
+  };
+  return (
+    <Select
+      label={label}
+      selectedKeys={value ? [value] : []}
+      placeholder={t("unspecifiedLanguage")}
+      isDisabled={disabled}
+      isInvalid={invalid}
+      onChange={(event) => change(event.target.value)}
+    >
+      {codes.map((code) => (
+        <SelectItem key={code}>{labelFor(code)}</SelectItem>
+      ))}
+    </Select>
+  );
+}
+
 export function RecordYear({
   value,
   change,

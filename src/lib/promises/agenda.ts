@@ -68,3 +68,15 @@ export function nextDueDay(items: PromiseCard[], after: string) {
     .filter((day): day is string => Boolean(day && day > after))
     .sort()[0];
 }
+
+export type DeadlineTarget = { month: string; day: string | null };
+export function nextDeadlineTarget(items: PromiseCard[], after: string): DeadlineTarget | null {
+  const dated = items
+    .flatMap(({ deadline }) => {
+      const date = dueDay(deadline) ?? deadline.period?.end_on;
+      return date && date > after ? [{ date, imprecise: deadline.type === "month" || deadline.type === "year" }] : [];
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const next = dated[0];
+  return next ? { month: next.date.slice(0, 7), day: next.imprecise ? null : next.date } : null;
+}

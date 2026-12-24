@@ -4,6 +4,7 @@ import { getPromiseSubmission, promisePrivateRequest } from "@/lib/promises/cont
 import { isDraftDetail, isEditableDraft, UNDETERMINED_LANGUAGE, type DraftDetail } from "@/lib/promises/contributions";
 import {
   directoryProposalFields,
+  institutionalRoleFields,
   isDirectoryDraft,
   isDirectoryProposalKind,
   type DirectoryDraft,
@@ -90,6 +91,16 @@ export async function POST(request: Request) {
     action === "save"
       ? Object.fromEntries(Object.entries(payload as object).filter(([key]) => allowed.includes(key)))
       : {};
+  if (
+    kind === "official" &&
+    changes.office_term &&
+    typeof changes.office_term === "object" &&
+    !Array.isArray(changes.office_term)
+  ) {
+    changes.office_term = Object.fromEntries(
+      Object.entries(changes.office_term).filter(([key]) => institutionalRoleFields.some((field) => field === key)),
+    );
+  }
   if (action === "save" && timeline) {
     const built = buildTimelinePayload({ ...timeline.payload, ...changes }, { allowSourceRemoval: true });
     if (!built.ok) return fail(422, undefined, built.issues);

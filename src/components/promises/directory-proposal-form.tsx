@@ -2,7 +2,7 @@
 
 import { Link } from "@/i18n/routing";
 import type { DirectoryEntry } from "@/lib/promises/api";
-import { writePromiseDraft, type DraftReceipt } from "@/lib/promises/contribution-client";
+import { saveDirectoryProposal, type DraftReceipt } from "@/lib/promises/contribution-client";
 import { isEditableDraft, promiseSubmissionHref } from "@/lib/promises/contributions";
 import type { DirectoryKind } from "@/lib/promises/directory";
 import {
@@ -15,9 +15,10 @@ import {
   type DirectoryIssue,
   type DirectoryProposalKind,
   type DirectoryTextField,
+  type RoleTextField,
 } from "@/lib/promises/directory-contributions";
 import type { Locale } from "@/lib/types/locale";
-import { Autocomplete, AutocompleteItem, Button, Input, Select, SelectItem } from "@heroui/react";
+import { Autocomplete, AutocompleteItem, Button, Input, Select, SelectItem, Switch } from "@heroui/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import useSWR from "swr";
@@ -55,7 +56,7 @@ export function DirectoryProposalForm({
   const t = useTranslations("promise_tracker.directory_proposals");
   const record = useTranslations("promise_tracker.record");
   const [values, setValues] = useState(() => ({
-    ...directoryValues(initial?.payload),
+    ...directoryValues(initial?.payload, locale),
     ...(!initial && { official: official?.id ?? "", institution: institution?.id ?? "" }),
   }));
   const [receipt, setReceipt] = useState<DraftReceipt | undefined>(initial);
@@ -67,7 +68,7 @@ export function DirectoryProposalForm({
   const locked = Boolean(receipt && !isEditableDraft(receipt));
   const disabled = busy || locked;
   const term = kind === "office_term";
-  const languageList = [...new Set([...languages, values.language])];
+  const languageList = [...new Set([...languages, values.language, values.officeTerm.language])];
   const displayNames = new Intl.DisplayNames(locale, { type: "language" });
 
   function update(field: DirectoryTextField, value: string) {
@@ -77,13 +78,30 @@ export function DirectoryProposalForm({
     setDirty(true);
   }
 
+  function updateRole(field: RoleTextField | "enabled", value: string | boolean) {
+    setValues((current) => ({ ...current, officeTerm: { ...current.officeTerm, [field]: value } }));
+    setIssues((current) =>
+      current.filter(
+        (issue) =>
+          issue !== "officeTerm" &&
+          !(issue === `officeTerm.${field}` || (field === "enabled" && issue.startsWith("officeTerm."))),
+      ),
+    );
+    setNotice(undefined);
+    setDirty(true);
+  }
+
+  function showIssues(errors: DirectoryIssue[]) {
+    setIssues(errors);
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (disabled || writing.current) return;
     const submit = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("data-intent") === "submit";
     const built = buildDirectoryPayload(kind, values);
     if (!built.ok) {
-      setIssues(built.issues);
+      showIssues(built.issues);
       setNotice("checkFields");
       return;
     }
@@ -95,27 +113,22 @@ export function DirectoryProposalForm({
     setBusy(true);
     setNotice(undefined);
     try {
-      let current = receipt;
-      if (!current || dirty) {
-        const result = await writePromiseDraft(locale, {
-          kind,
-          action: "save",
-          draft: current,
-          payload: built.payload,
-        });
-        if (!result.ok) return explain(result, "saveFailed");
-        current = result.receipt;
-        setReceipt(current);
+      const result = await saveDirectoryProposal(locale, {
+        kind,
+        draft: receipt,
+        payload: !receipt || dirty ? built.payload : undefined,
+        submit,
+      });
+      if (result.saved) {
+        setReceipt(result.saved);
         setDirty(false);
       }
-      if (!submit) return setNotice("saved");
-      if (!isEditableDraft(current) || (current.state === "changes_requested" && current.submitted_at)) {
-        return setNotice("editBeforeSubmitting");
+      if (!result.ok) {
+        if (result.code === "directory_revision_unchanged") return setNotice("editBeforeSubmitting");
+        return explain(result, submit ? "submitFailed" : "saveFailed");
       }
-      const result = await writePromiseDraft(locale, { kind, action: "submit", draft: current });
-      if (!result.ok) return explain(result, "submitFailed");
       setReceipt(result.receipt);
-      setNotice("submitted");
+      setNotice(submit ? "submitted" : "saved");
     } finally {
       writing.current = false;
       setBusy(false);
@@ -124,7 +137,7 @@ export function DirectoryProposalForm({
 
   function explain(result: { status: number; code?: string; fields?: string[] }, fallback: Notice) {
     const errors = directoryFieldIssues(result.fields ?? []);
-    setIssues(errors);
+    showIssues(errors);
     if (result.code?.startsWith("recaptcha_")) setNotice("captchaError");
     else if (result.status === 401) setNotice("sessionExpired");
     else if (result.code === "you_are_not_verified") setNotice("verificationRequired");
@@ -231,6 +244,86 @@ export function DirectoryProposalForm({
             </div>
           </div>
         )}
+        {kind === "official" && (
+          <section className="border-default-200 space-y-4 border-t pt-5" aria-label={t("optionalRole")}>
+            <div className="space-y-2">
+              <Switch
+                isSelected={values.officeTerm.enabled}
+                onValueChange={(value) => updateRole("enabled", value)}
+                isDisabled={disabled}
+              >
+                {t("optionalRole")}
+              </Switch>
+              <p className="text-default-600 text-sm">{t("optionalRoleHelp")}</p>
+            </div>
+            {values.officeTerm.enabled && (
+              <div className="space-y-4">
+                <p className="text-default-600 text-sm">{t("combinedReviewHelp")}</p>
+                {issues.includes("officeTerm") && (
+                  <p role="alert" className="text-danger text-sm">
+                    {t("checkFields")}
+                  </p>
+                )}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <DirectoryTermParty
+                    kind="institutions"
+                    locale={locale}
+                    initial={institution}
+                    selected={values.officeTerm.institution}
+                    change={(id) => updateRole("institution", id)}
+                    disabled={disabled}
+                    invalid={issues.includes("officeTerm.institution")}
+                  />
+                  <Input
+                    label={t("role")}
+                    value={values.officeTerm.label}
+                    onValueChange={(value) => updateRole("label", value)}
+                    isRequired
+                    isDisabled={disabled}
+                    isInvalid={issues.includes("officeTerm.label")}
+                    maxLength={160}
+                    errorMessage={t("translationError")}
+                    classNames={{ input: "[unicode-bidi:plaintext]" }}
+                  />
+                </div>
+                <div className="space-y-4 pb-2">
+                  <Select
+                    label={t("roleLanguage")}
+                    selectedKeys={[values.officeTerm.language]}
+                    isDisabled={disabled}
+                    disallowEmptySelection
+                    isInvalid={issues.includes("officeTerm.language")}
+                    onChange={(event) => {
+                      if (event.target.value) updateRole("language", event.target.value);
+                    }}
+                  >
+                    {languageList.map((code) => (
+                      <SelectItem key={code}>{languageLabel(code)}</SelectItem>
+                    ))}
+                  </Select>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <RecordDate
+                      label={t("start")}
+                      value={values.officeTerm.start}
+                      change={(value) => updateRole("start", value)}
+                      disabled={disabled}
+                      invalid={issues.includes("officeTerm.start")}
+                    />
+                    <RecordDate
+                      label={t("end")}
+                      value={values.officeTerm.end}
+                      change={(value) => updateRole("end", value)}
+                      disabled={disabled}
+                      invalid={issues.includes("officeTerm.end")}
+                      min={values.officeTerm.start}
+                    />
+                  </div>
+                  {issues.includes("officeTerm.end") && <p className="text-danger text-sm">{t("endError")}</p>}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
         {term && (
           <>
             <p className="text-default-600 text-sm">{t("termHelp")}</p>
@@ -277,7 +370,7 @@ export function DirectoryProposalForm({
       </fieldset>
       {!locked && (
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" data-intent="save" variant="bordered" isDisabled={disabled}>
+          <Button type="submit" data-intent="save" variant="flat" isDisabled={disabled}>
             {record("save")}
           </Button>
           <Button type="submit" data-intent="submit" color="primary" isDisabled={disabled}>

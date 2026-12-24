@@ -6,11 +6,11 @@ import { useLocale, useTranslations } from "next-intl";
 export const panel = "rounded-large border border-default-200 bg-content1 p-4 shadow-small sm:p-5";
 export const surface = "rounded-large border border-default-200 bg-content1";
 export const quietButton =
-  "inline-flex min-h-10 items-center justify-center rounded-medium border border-default-200 bg-content1 px-3 py-2 text-sm font-medium hover:bg-default-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "inline-flex min-h-10 items-center justify-center rounded-medium bg-default/40 text-default-foreground px-3 py-2 text-sm font-medium hover:bg-default/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 export const primaryButton =
   "inline-flex min-h-10 items-center justify-center rounded-medium bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 export const control =
-  "min-h-10 w-full min-w-0 rounded-medium border border-default-300 bg-content1 px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  "min-h-10 w-full min-w-0 rounded-medium border border-transparent bg-default-100 px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 type Translate = ReturnType<typeof useTranslations<"promise_tracker">>;
 
@@ -30,7 +30,10 @@ export function deadlineLabel(deadline: Deadline, locale: string, t: Translate):
       return t("dateRange", { from: formatCivil(start_on, locale), to: formatCivil(end_on, locale) });
     case "relative":
       if (value && typeof value === "object" && "anchor_on" in value) {
-        return t("relativeCutoff", { date: formatCivil(end_on, locale), anchor: formatCivil(value.anchor_on, locale) });
+        return t("relativeCutoff", {
+          date: formatCivil(end_on, locale),
+          anchor: formatCivil(value.anchor_on, locale),
+        });
       }
       return t("unknownDeadline");
   }
@@ -120,6 +123,11 @@ export function PublicPromiseRow({
             <bdi lang={item.original.language}>{item.original.title}</bdi>
           </Link>
           <ResponsibleParties parties={item.responsibilities} />
+          {item.deadline.type === "relative" && item.deadline.source_text && (
+            <p className="text-default-700 text-sm">
+              <bdi lang={item.deadline.source_language ?? undefined}>“{item.deadline.source_text}”</bdi>
+            </p>
+          )}
           {item.deadline.type !== "none" && (
             <p className="text-default-700 text-sm">{deadlineLabel(item.deadline, locale, t)}</p>
           )}
@@ -140,7 +148,7 @@ export function DeadlineToken({ deadline }: { deadline: Deadline }) {
   const exact = date && (deadline.type === "exact" || deadline.type === "relative");
   return (
     <span
-      className={`rounded-medium grid min-h-12 w-12 shrink-0 content-center gap-0.5 px-1 py-1 text-center text-xs leading-tight sm:w-14 ${date ? "bg-primary/10 text-primary" : "bg-default-100 text-default-700"}`}
+      className={`rounded-medium grid min-h-12 w-12 shrink-0 content-center gap-0.5 px-1 py-1 text-center text-xs leading-tight sm:w-14 ${date ? "bg-primary/10 text-primary dark:text-foreground" : "bg-default-100 text-default-700"}`}
     >
       <span className="sr-only">{deadlineLabel(deadline, locale, t)}</span>
       {exact && (
@@ -211,15 +219,40 @@ export function Pager({
   const t = useTranslations("promise_tracker");
   const max = Math.max(1, Math.min(last, 10_000));
   if (current <= 1 && max <= 1) return null;
+  const pages = [
+    ...new Set([
+      1,
+      max,
+      ...Array.from({ length: 5 }, (_, i) => current - 2 + i).filter((page) => page > 0 && page <= max),
+    ]),
+  ].sort((a, b) => a - b);
   return (
     <nav aria-label={label ?? t("pages")} className="flex flex-wrap items-center justify-between gap-3">
       <span className="text-default-600 text-sm">{t("pageOf", { page: current, total: max })}</span>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-1">
         {current > 1 && (
           <Link href={href(Math.min(max, current - 1))} prefetch={false} className={quietButton}>
             {t("previousPage")}
           </Link>
         )}
+        {pages.map((page, index) => (
+          <span key={page} className="inline-flex items-center gap-1">
+            {index > 0 && page > pages[index - 1] + 1 && (
+              <span aria-hidden="true" className="text-default-500 px-1">
+                …
+              </span>
+            )}
+            <Link
+              href={href(page)}
+              prefetch={false}
+              aria-current={page === current ? "page" : undefined}
+              aria-label={t("pageOf", { page, total: max })}
+              className={`${page === current ? primaryButton : quietButton} min-h-9 min-w-9 px-2 py-1`}
+            >
+              {page}
+            </Link>
+          </span>
+        ))}
         {current < max && (
           <Link href={href(current + 1)} prefetch={false} className={quietButton}>
             {t("nextPage")}
@@ -230,10 +263,10 @@ export function Pager({
   );
 }
 
-export function RetryNotice() {
+export function RetryNotice({ framed = true }: { framed?: boolean }) {
   const t = useTranslations("promise_tracker");
   return (
-    <div className={`${panel} space-y-3`}>
+    <div className={`${framed ? panel : ""} space-y-3`}>
       <p role="status">{t("loadError")}</p>
       <a href="" className={quietButton}>
         {t("retry")}

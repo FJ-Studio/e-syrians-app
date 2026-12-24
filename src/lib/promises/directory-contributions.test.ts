@@ -4,6 +4,8 @@ import {
   directoryFieldIssues,
   directoryProposalHref,
   directoryValues,
+  isDirectoryDraft,
+  type DirectoryProposalPayload,
 } from "./directory-contributions";
 import { contributionListHref } from "./submission-kinds";
 
@@ -17,7 +19,13 @@ describe("directory proposal payloads", () => {
       expect(buildDirectoryPayload(kind, directoryValues())).toEqual({ ok: false, issues: ["label"] });
       expect(buildDirectoryPayload(kind, { ...directoryValues(), label: "   Fictional entry   ", official })).toEqual({
         ok: true,
-        payload: { type: kind, name: "Fictional entry", language: "und" },
+        payload: {
+          type: kind,
+          name: "Fictional entry",
+          language: "und",
+          name_translations: {},
+          ...(kind === "official" ? { office_term: null } : {}),
+        },
       });
     },
   );
@@ -35,6 +43,7 @@ describe("directory proposal payloads", () => {
         type: "official",
         name: "Salma Example",
         language: "en-US",
+        office_term: null,
         name_translations: { ar: "سلمى مثال", ku: "Selma Mînak" },
       },
     });
@@ -75,5 +84,144 @@ describe("directory proposal payloads", () => {
     );
     expect(contributionListHref("institution", 2)).toBe("/promises/submissions?kind=institution&page=2");
     expect(directoryFieldIssues(["role", "ends_on", "unexpected"])).toEqual(["label", "end"]);
+  });
+});
+
+describe("combined person and role drafts", () => {
+  const role = {
+    institution_id: institution,
+    role: "Library director",
+    language: "en",
+    starts_on: "2028-02-29",
+    ends_on: null,
+  };
+  const payload: DirectoryProposalPayload = {
+    type: "official",
+    name: "سلمى المثال",
+    language: "ar",
+    office_term: role,
+  };
+  const receipt = { id: official, version: 1, state: "draft", kind: "official", payload };
+
+  it.each(["ar", "en", "ku"])(
+    "defaults new name and role languages to %s without requiring an affiliation",
+    (locale) => {
+      const values = directoryValues(undefined, locale);
+      expect(values.language).toBe(locale);
+      expect(values.officeTerm).toMatchObject({ enabled: false, language: locale });
+      expect(buildDirectoryPayload("official", { ...values, label: "Independent fictional person" })).toMatchObject({
+        ok: true,
+        payload: { language: locale, office_term: null },
+      });
+    },
+  );
+
+  it.each(["und", "fr", "ar"])("does not overwrite a saved %s language with the UI locale", (language) => {
+    const values = directoryValues({ ...payload, language, office_term: { ...role, language: "ku" } }, "en");
+    expect(values.language).toBe(language);
+    expect(values.officeTerm.language).toBe("ku");
+    expect(values.officeTerm.enabled).toBe(true);
+  });
+
+  it("round-trips the complete child role and trims labels without sending a person ID or classification", () => {
+    const values = directoryValues(payload, "ku");
+    expect(
+      buildDirectoryPayload("official", {
+        ...values,
+        label: ` ${values.label} `,
+        officeTerm: { ...values.officeTerm, label: " Library director " },
+      }),
+    ).toEqual({
+      ok: true,
+      payload: { ...payload, name_translations: {} },
+    });
+    expect(isDirectoryDraft(receipt)).toBe(true);
+  });
+
+  it("clears a previously saved role explicitly while retaining the unsent form values", () => {
+    const values = directoryValues(payload, "ar");
+    const disabled = { ...values, officeTerm: { ...values.officeTerm, enabled: false, start: "not-a-date" } };
+    expect(buildDirectoryPayload("official", disabled)).toMatchObject({ ok: true, payload: { office_term: null } });
+    expect(disabled.officeTerm.label).toBe(role.role);
+    expect(buildDirectoryPayload("institution", values)).toEqual({
+      ok: true,
+      payload: { type: "institution", language: "ar", name: payload.name, name_translations: {} },
+    });
+  });
+
+  it("validates child fields only when enabled, including leap dates and chronological order", () => {
+    const values = directoryValues(payload);
+    expect(
+      buildDirectoryPayload("official", {
+        ...values,
+        officeTerm: {
+          ...values.officeTerm,
+          institution: "proposal-ref",
+          label: "<b>Not plain text</b>",
+          language: "",
+          start: "2027-02-29",
+          end: "2026-01-01",
+        },
+      }),
+    ).toEqual({
+      ok: false,
+      issues: [
+        "officeTerm.label",
+        "officeTerm.language",
+        "officeTerm.institution",
+        "officeTerm.start",
+        "officeTerm.end",
+      ],
+    });
+    expect(
+      buildDirectoryPayload("official", { ...values, officeTerm: { ...values.officeTerm, start: "", end: "" } }),
+    ).toMatchObject({ ok: true, payload: { office_term: { starts_on: null, ends_on: null } } });
+  });
+
+  it("maps nested API errors to the correct child fields without exposing unknown fields", () => {
+    expect(
+      directoryFieldIssues([
+        "office_term",
+        "office_term.role",
+        "office_term.institution_id",
+        "office_term.language",
+        "office_term.starts_on",
+        "office_term.ends_on",
+        "office_term.ref",
+        "office_term.role",
+      ]),
+    ).toEqual([
+      "officeTerm",
+      "officeTerm.label",
+      "officeTerm.institution",
+      "officeTerm.language",
+      "officeTerm.start",
+      "officeTerm.end",
+    ]);
+  });
+
+  it("accepts Laravel's empty name map and normalizes it to an object for editing", () => {
+    const encoded = { ...receipt, payload: { ...payload, name_translations: [] } };
+    expect(isDirectoryDraft(encoded)).toBe(true);
+    expect(directoryValues(encoded.payload as unknown as DirectoryProposalPayload).nameTranslations).toEqual({});
+    expect(isDirectoryDraft({ ...receipt, payload: { ...payload, name_translations: ["not a map"] } })).toBe(false);
+    expect(isDirectoryDraft({ ...receipt, payload: { ...payload, name_translations: null } })).toBe(false);
+  });
+
+  it.each([
+    [],
+    "invalid",
+    { ...role, official_id: official },
+    { ...role, institution_id: "pending" },
+    { ...role, starts_on: "invalid" },
+  ])("rejects a malformed child in an API receipt (%o)", (office_term) => {
+    expect(isDirectoryDraft({ ...receipt, payload: { ...payload, office_term } })).toBe(false);
+  });
+
+  it("accepts older person-only receipts and refuses child roles on other contribution kinds", () => {
+    expect(isDirectoryDraft({ ...receipt, payload: { ...payload, office_term: undefined } })).toBe(true);
+    expect(isDirectoryDraft({ ...receipt, kind: "institution", payload: { ...payload, type: "institution" } })).toBe(
+      false,
+    );
   });
 });

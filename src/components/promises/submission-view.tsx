@@ -44,14 +44,20 @@ export function ContributionGate({
 
 export function RecordHeading({ edit = false }: { edit?: boolean }) {
   const t = useTranslations("promise_tracker.record");
+  const browse = useTranslations("promise_tracker");
   return (
-    <header className="flex flex-wrap items-start justify-between gap-4">
-      <div className="max-w-2xl space-y-2">
-        <h1 className="text-foreground text-2xl font-bold sm:text-3xl">{t(edit ? "privateSubmission" : "title")}</h1>
-        <p className="text-default-600">{t("intro")}</p>
+    <header className="space-y-3">
+      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
+        <div className="max-w-2xl space-y-2">
+          <h1 className="text-default-700 text-2xl font-bold sm:text-3xl">{t(edit ? "privateSubmission" : "title")}</h1>
+          <p className="text-foreground">{t("intro")}</p>
+        </div>
+        <Link href={MY_PROMISE_SUBMISSIONS} prefetch={false} className={quietButton}>
+          {t("mySubmissions")}
+        </Link>
       </div>
-      <Link href={MY_PROMISE_SUBMISSIONS} prefetch={false} className={quietButton}>
-        {t("mySubmissions")}
+      <Link href="/promises" prefetch={false} className="text-primary inline-flex text-sm font-medium hover:underline">
+        {browse("backToPromises")}
       </Link>
     </header>
   );

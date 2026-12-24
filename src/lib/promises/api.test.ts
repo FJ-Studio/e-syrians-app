@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getPromiseCards, getPromiseDetail, getPromiseHistory, getPromiseUpdates } from "./api";
+import { getNextPromiseDeadline, getPromiseCards, getPromiseDetail, getPromiseHistory, getPromiseUpdates } from "./api";
 import { parseBrowse } from "./browse";
 
 const id = "01a29506-0390-706d-a89e-7f19779e9212";
@@ -19,6 +19,23 @@ afterEach(() => {
 });
 
 describe("public Promise Tracker API reads", () => {
+  it("looks ahead from an empty month, preserves filters, and refuses incomplete next-deadline guesses", async () => {
+    const browse = parseBrowse({ month: "2026-10", q: "library", assessment: "in_progress" });
+    const cards = [{ id, deadline: { type: "exact", period: { start_on: "2026-11-15", end_on: "2026-11-15" } } }];
+    fetchMock.mockResolvedValueOnce(response({ entries: cards, current_page: 1, total: 1 }));
+    expect(await getNextPromiseDeadline(browse, "en", "2026-10-31")).toEqual({ month: "2026-11", day: "2026-11-15" });
+    const url = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(url.pathname).toBe("/promises/calendar");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      q: "library",
+      assessment: "in_progress",
+      from: "2026-11-01",
+      to: "2027-11-01",
+      per_page: "100",
+    });
+    fetchMock.mockResolvedValueOnce(response({ entries: cards, current_page: 1, total: 101 }));
+    expect(await getNextPromiseDeadline(browse, "en", "2026-10-31")).toBeNull();
+  });
   it("requests localized, uncached calendar data as a guest", async () => {
     const browse = parseBrowse({ day: "2028-02-29" }, "2028-02-29");
     fetchMock.mockResolvedValue(response({ entries: [], total: 0 }));

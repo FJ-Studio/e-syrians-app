@@ -179,6 +179,89 @@ describe("Directory proposal access and draft recovery", () => {
   });
 });
 
+describe("combined person-and-role draft screens", () => {
+  const institutionId = "82cf1a1d-2870-46a1-9d4a-d18c9382c512";
+  const institution = { id: institutionId, name: "Fictional demonstration institution", language: "en" };
+  const draft = {
+    ...privateDraft,
+    kind: "official",
+    state: "changes_requested",
+    version: 3,
+    review: { outcome: "changes_requested", reason: "Please clarify this position title." },
+    submitted_at: "2026-01-01",
+    payload: {
+      type: "official",
+      name: "Fictional Salma",
+      language: "und",
+      name_translations: [],
+      office_term: {
+        institution_id: institutionId,
+        role: "Fictional library director",
+        language: "ku",
+        starts_on: "2025-01-01",
+        ends_on: null,
+      },
+    },
+  };
+
+  it("reopens the complete child role with a readable institution and editorial feedback", async () => {
+    authMock.mockResolvedValue({ user: actor });
+    fetchMock
+      .mockResolvedValueOnce(ok(draft))
+      .mockResolvedValueOnce(ok(institution))
+      .mockResolvedValueOnce(ok({ community_verified_at: "2026-01-01" }));
+    const html = render(await submission());
+    expect(html).toContain(draft.payload.name);
+    expect(html).toContain(draft.payload.office_term.role);
+    expect(html).toContain(institution.name);
+    expect(html).toContain(draft.review.reason);
+    expect(html).toContain(en.promise_tracker.directory_proposals.optionalRole);
+    expect(html).toContain('role="switch"');
+    expect(html).toContain('value="und"');
+    expect(html).toContain(en.promise_tracker.record.save);
+    expect(html).toContain(en.promise_tracker.record.submit);
+    expect(fetchMock.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
+      `/promise-contributions/${id}`,
+      `/promises/institutions/${institutionId}`,
+      "/users/me",
+    ]);
+  });
+
+  it.each(["pending_review", "approved"])("shows the person and role read-only when %s", async (state) => {
+    authMock.mockResolvedValue({ user: actor });
+    fetchMock
+      .mockResolvedValueOnce(ok({ ...draft, state, resolved_directory: { entry: id, office_term: institutionId } }))
+      .mockResolvedValueOnce(ok(institution));
+    const html = render(await submission());
+    expect(html).toContain(draft.payload.office_term.role);
+    expect(html).toContain(institution.name);
+    expect(html).toContain("2025");
+    expect(html).not.toContain(en.promise_tracker.record.save);
+    expect(html).not.toContain('role="switch"');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    if (state === "approved") expect(html).toContain(`href="/en/promises/directory/officials/${id}"`);
+  });
+
+  it("keeps the draft visible but read-only if the author loses community verification", async () => {
+    authMock.mockResolvedValue({ user: actor });
+    fetchMock
+      .mockResolvedValueOnce(ok(draft))
+      .mockResolvedValueOnce(ok(institution))
+      .mockResolvedValueOnce(ok({ community_verified_at: null, id_verification_approved: true }));
+    const html = render(await submission());
+    expect(html).toContain(draft.payload.office_term.role);
+    expect(html).toContain(en.promise_tracker.record.verificationRequired);
+    expect(html).not.toContain(en.promise_tracker.record.save);
+  });
+
+  it("does not reveal the child role or load the institution for another author", async () => {
+    authMock.mockResolvedValue({ user: { ...actor, uuid: institutionId } });
+    fetchMock.mockResolvedValueOnce(ok(draft));
+    await expect(submission()).rejects.toMatchObject({ digest: expect.stringMatching(/;404$/) });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("Timeline update tracking", () => {
   const target = "82cf1a1d-2870-46a1-9d4a-d18c9382c512";
   const update = {

@@ -34,24 +34,26 @@ export default async function MyPromiseSubmissions({
   const kind = parseContributionKind(raw.kind);
   const result = token ? await getMyPromiseSubmissions(token, locale, pageNumber(raw.page), kind) : null;
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-foreground text-2xl font-bold sm:text-3xl">{t("mySubmissions")}</h1>
+    <div className="space-y-5">
+      <header className="flex flex-col items-start justify-between gap-3 sm:flex-row">
+        <h1 className="text-default-700 text-2xl font-bold sm:text-3xl">{t("mySubmissions")}</h1>
         <RecordPromiseLink />
       </header>
-      {!result || (!result.ok && result.status === 401) ? (
-        <ContributionGate
-          access="guest"
-          variant={kind === "promise" ? "promise" : kind === "timeline_update" ? "update" : "directory"}
-        />
-      ) : result.ok ? (
-        <>
-          <SubmissionKinds selected={kind} />
-          <SubmissionList page={result.data} kind={kind} />
-        </>
-      ) : (
-        <RetryNotice />
-      )}
+      <div className="max-w-4xl space-y-5">
+        {!result || (!result.ok && result.status === 401) ? (
+          <ContributionGate
+            access="guest"
+            variant={kind === "promise" ? "promise" : kind === "timeline_update" ? "update" : "directory"}
+          />
+        ) : result.ok ? (
+          <>
+            <SubmissionKinds selected={kind} />
+            <SubmissionList page={result.data} kind={kind} />
+          </>
+        ) : (
+          <RetryNotice />
+        )}
+      </div>
     </div>
   );
 }

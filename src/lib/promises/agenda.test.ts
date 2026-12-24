@@ -5,6 +5,7 @@ import {
   dueDay,
   isComplete,
   monthBrowse,
+  nextDeadlineTarget,
   nextDueDay,
   overlapsDay,
   paginate,
@@ -35,6 +36,25 @@ const card = (id: string, deadline: Deadline): PromiseCard => ({
 });
 
 describe("web calendar and list presentation", () => {
+  it("links the next deadline window without assigning month-only or year-only deadlines to a day", () => {
+    expect(
+      nextDeadlineTarget([card("month", makeDeadline("month", "2026-12-01", "2026-12-31"))], "2026-12-09"),
+    ).toEqual({ month: "2026-12", day: null });
+    expect(nextDeadlineTarget([card("year", makeDeadline("year", "2027-01-01", "2027-12-31"))], "2026-12-31")).toEqual({
+      month: "2027-12",
+      day: null,
+    });
+    expect(
+      nextDeadlineTarget(
+        [
+          card("range", makeDeadline("range", "2026-12-08", "2026-12-12")),
+          card("exact", makeDeadline("exact", "2026-12-25")),
+        ],
+        "2026-12-09",
+      ),
+    ).toEqual({ month: "2026-12", day: "2026-12-12" });
+    expect(nextDeadlineTarget([card("none", makeDeadline("none"))], "2026-12-09")).toBeNull();
+  });
   it("formats Arabic calendar dates with Syrian month names and the site's digits", () => {
     expect(formatCivil("2028-03-12", "ar")).toBe("12 آذار 2028");
   });
