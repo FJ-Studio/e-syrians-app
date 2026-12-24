@@ -1,14 +1,17 @@
 import { Link } from "@/i18n/routing";
+import { dueDay } from "@/lib/promises/agenda";
 import type { ApiResult, Deadline, History, Page, PromiseDetail, Update } from "@/lib/promises/api";
 import { assessments, formatCivil, formatStamp } from "@/lib/promises/browse";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { CopyPromiseLink } from "./copy-link";
 import {
+  AssessmentBadge,
+  DeadlineBadge,
   deadlineLabel,
   DeadlineToken,
+  masthead,
   Pager,
-  panel,
   personName,
   PromiseIcon,
   PublicAttribution,
@@ -43,6 +46,12 @@ export function PromiseDetailView({
   const titleLanguage = detail.original.language;
   const pastDeadline = detail.deadlines.original;
   const current = detail.deadlines.current;
+  const calendarDay = dueDay(current);
+  const calendarMonth =
+    calendarDay?.slice(0, 7) ?? (current.type !== "year" ? current.period?.start_on.slice(0, 7) : undefined);
+  const calendarHref = calendarMonth
+    ? `/promises?${new URLSearchParams({ month: calendarMonth, ...(calendarDay ? { day: calendarDay } : {}) })}`
+    : null;
   const differentDeadline =
     pastDeadline.type !== current.type ||
     pastDeadline.source_text !== current.source_text ||
@@ -60,29 +69,42 @@ export function PromiseDetailView({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <Link
         href={backHref}
         prefetch={false}
-        className="text-primary inline-flex min-h-8 items-center gap-2 text-sm font-medium hover:underline"
+        className="text-primary dark:text-primary-light inline-flex min-h-8 items-center gap-2 text-sm font-medium hover:underline"
       >
         <PromiseIcon name="back" className="rtl:rotate-180" />
         {t("backToPromises")}
       </Link>
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-[1_1_30rem] space-y-2">
-          <p className="text-default-600 text-sm">{languageHeading(t("originalTitle"), titleLanguage, locale)}</p>
-          <h1 lang={titleLanguage} dir="auto" className="text-default-700 text-2xl font-bold break-words sm:text-3xl">
-            {detail.original.title}
+      <header className={`${masthead} flex flex-wrap items-start justify-between gap-5`}>
+        <div className="min-w-0 flex-[1_1_30rem] space-y-3">
+          {differentLanguage(titleLanguage, locale) && (
+            <p className="text-default-600 text-sm">{languageHeading(t("originalTitle"), titleLanguage, locale)}</p>
+          )}
+          <h1
+            lang={titleLanguage}
+            className="text-default-700 max-w-4xl text-start text-2xl leading-snug font-bold break-words sm:text-3xl"
+          >
+            <bdi dir="auto">{detail.original.title}</bdi>
           </h1>
-          <ResponsibleParties parties={detail.responsibilities} />
+          {detail.statement_on && (
+            <p className="text-default-600 text-sm">
+              <time dateTime={detail.statement_on}>
+                {t("statedOn", { date: formatCivil(detail.statement_on, locale) })}
+              </time>
+            </p>
+          )}
+          <ResponsibleParties parties={detail.responsibilities} linked />
           {detail.classifications.length > 0 && (
             <ul className="flex flex-wrap gap-2">
               {detail.classifications.map((item) => (
                 <li
                   key={item.id}
-                  className="bg-default-100 text-default-700 rounded-full px-2.5 py-1 text-xs font-medium"
+                  className="bg-background/70 text-default-700 rounded-full px-2.5 py-1 text-xs font-medium"
                 >
+                  <span className="font-medium">{t(item.kind)}: </span>
                   <bdi lang={item.label_language ?? undefined}>{item.label}</bdi>
                 </li>
               ))}
@@ -92,12 +114,20 @@ export function PromiseDetailView({
         <CopyPromiseLink />
       </header>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)] lg:grid-rows-[auto_1fr]">
-        <div className="min-w-0 space-y-5 lg:col-start-2 lg:row-start-1">
-          <section className={`${panel} space-y-3`}>
-            <h2 className="text-default-700 text-sm font-semibold">{t("deadline")}</h2>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)] lg:grid-rows-[auto_1fr]">
+        <div className={`${surface} min-w-0 lg:col-start-2 lg:row-start-1`}>
+          <section
+            aria-labelledby="promise-deadline-title"
+            className="bg-primary/5 rounded-t-large space-y-4 p-4 sm:p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="promise-deadline-title" className="text-default-700 text-sm font-semibold">
+                {t("deadline")}
+              </h2>
+              <DeadlineBadge state={detail.deadline_state} />
+            </div>
             <div className="flex items-start gap-3">
-              <DeadlineToken deadline={current} />
+              <DeadlineToken deadline={current} prominent />
               <dl>
                 <RecordedDeadline
                   label={differentDeadline ? t("currentDeadline") : t("deadline")}
@@ -109,31 +139,35 @@ export function PromiseDetailView({
             </div>
             <dl className="space-y-3">
               {differentDeadline && <RecordedDeadline label={t("originalDeadline")} deadline={pastDeadline} inList />}
-              {detail.statement_on && (
-                <div className="border-default-200 border-t pt-3">
-                  <dt className="text-default-600 text-sm">{t("statementDate")}</dt>
-                  <dd>
-                    <time dateTime={detail.statement_on}>{formatCivil(detail.statement_on, locale)}</time>
-                  </dd>
-                </div>
-              )}
             </dl>
+            {calendarHref && (
+              <Link href={calendarHref} prefetch={false} className={quietButton}>
+                {t("showDeadlineInCalendar")}
+              </Link>
+            )}
+            {current.period && <p className="text-default-600 text-xs">{t("deadlineAssessmentNote")}</p>}
           </section>
-          <section className={`${panel} space-y-3`}>
-            <h2 className="text-default-700 text-sm font-semibold">{t("assessment")}</h2>
+          <section
+            aria-labelledby="promise-assessment-title"
+            className="border-default-200 space-y-3 border-t p-4 sm:p-5"
+          >
+            <h2 id="promise-assessment-title" className="text-default-700 text-sm font-semibold">
+              {t("assessment")}
+            </h2>
             <Finding finding={detail.assessment} />
+            <p className="text-default-600 text-xs">{t("assessmentTimingNote")}</p>
           </section>
         </div>
-        <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          <div className={`${surface} shadow-small`}>
-            <section className="space-y-3 p-4 sm:p-6">
+        <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <div className={surface}>
+            <section className="space-y-5 p-5 sm:p-8">
               <h2 className="text-default-700 text-sm font-semibold">
                 {languageHeading(t("original"), titleLanguage, locale)}
               </h2>
               <blockquote
                 lang={titleLanguage}
                 dir="auto"
-                className="text-foreground text-lg leading-relaxed break-words whitespace-pre-wrap sm:text-xl"
+                className="border-primary/30 text-foreground border-s-2 ps-4 text-xl leading-relaxed break-words whitespace-pre-wrap sm:ps-5 sm:text-2xl"
               >
                 {detail.original.text}
               </blockquote>
@@ -141,13 +175,13 @@ export function PromiseDetailView({
               <SavedSummary summary={detail.current_summary} />
             </section>
             {detail.sources.length > 0 && (
-              <section className="border-default-200 space-y-3 border-t p-4 sm:p-6">
+              <section className="border-default-200 bg-default-50/60 rounded-b-large space-y-3 border-t p-5 sm:px-8 sm:py-5">
                 <h2 className="text-default-700 text-sm font-semibold">{t("sources")}</h2>
                 <Sources items={detail.sources} />
               </section>
             )}
           </div>
-          <section id="updates" className={`${panel} scroll-mt-24 space-y-3`}>
+          <section id="updates" className={`${surface} scroll-mt-24 space-y-4 p-5 sm:p-6`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-foreground flex flex-wrap items-center gap-2 text-xl font-semibold">
                 {t("timeline")}
@@ -191,7 +225,7 @@ export function PromiseDetailView({
                       <li key={update.id} className="flex items-start gap-3 py-4">
                         <time
                           dateTime={update.published_at}
-                          className="bg-primary/10 text-primary rounded-medium w-14 shrink-0 px-1 py-2 text-center text-xs font-semibold"
+                          className="bg-primary/10 text-primary dark:text-foreground rounded-medium w-14 shrink-0 px-1 py-2 text-center text-xs font-semibold tabular-nums"
                         >
                           <span className="sr-only">{formatStamp(update.published_at, locale)}</span>
                           <span aria-hidden="true">
@@ -221,8 +255,8 @@ export function PromiseDetailView({
             )}
           </section>
         </div>
-        <div className="min-w-0 space-y-5 lg:col-start-2 lg:row-start-2">
-          <section id="history" className={`${panel} scroll-mt-24 space-y-3`}>
+        <div className="min-w-0 space-y-6 px-1 lg:col-start-2 lg:row-start-2">
+          <section id="history" className="scroll-mt-24 space-y-4">
             <h2 className="text-default-700 text-sm font-semibold">{t("history")}</h2>
             {history.kind !== "ok" ? (
               <RetryNotice />
@@ -252,7 +286,7 @@ export function PromiseDetailView({
                         </>
                       )}
                       {event.assessment && <Finding finding={event.assessment} />}
-                      <PublicAttribution attribution={event.attribution} />
+                      <PublicAttribution attribution={event.attribution} omitMatching={detail.attribution} />
                     </li>
                   ))}
                 </ol>
@@ -265,7 +299,7 @@ export function PromiseDetailView({
               </>
             )}
           </section>
-          <section className={`${panel} space-y-3`}>
+          <section className="border-default-200 space-y-3 border-t pt-5">
             <h2 className="text-default-700 text-sm font-semibold">{t("attribution")}</h2>
             <PublicAttribution attribution={detail.attribution} />
           </section>
@@ -276,6 +310,7 @@ export function PromiseDetailView({
 }
 
 function languageHeading(title: string, language: string, locale: string) {
+  if (!differentLanguage(language, locale)) return title;
   try {
     const name =
       language !== "und" && new Intl.DisplayNames(locale, { type: "language", fallback: "none" }).of(language);
@@ -283,6 +318,10 @@ function languageHeading(title: string, language: string, locale: string) {
   } catch {
     return title;
   }
+}
+
+function differentLanguage(language: string, locale: string) {
+  return language !== "und" && language.toLowerCase().split("-")[0] !== locale.toLowerCase().split("-")[0];
 }
 
 function RecordedDeadline({
@@ -325,7 +364,7 @@ function Finding({ finding }: { finding: PromiseDetail["assessment"] }) {
   const status = assessments.find((code) => code === finding.status) ?? "not_assessed";
   return (
     <div className="space-y-2">
-      <p className="text-primary font-semibold">{t(`assessments.${status}`)}</p>
+      <AssessmentBadge status={status} />
       {finding.rationale && (
         <p dir="auto" className="break-words whitespace-pre-wrap">
           {finding.rationale}
@@ -349,31 +388,24 @@ function Finding({ finding }: { finding: PromiseDetail["assessment"] }) {
 function SavedSummary({ summary }: { summary: PromiseDetail["current_summary"] }) {
   const t = useTranslations("promise_tracker");
   const locale = useLocale();
-  const hasSummary = Boolean(summary.text && (summary.is_ai_generated || summary.is_preview));
+  const hasSummary = Boolean(summary.text?.trim() && (summary.is_ai_generated || summary.is_preview));
+  if (!hasSummary) return null;
   return (
     <section className="border-default-400 bg-default-50 rounded-medium space-y-2 border border-dashed p-3 sm:p-4">
       <h2 className="text-default-700 text-sm font-semibold">
         {languageHeading(summary.is_preview ? t("summaryPreview") : t("summary"), summary.language, locale)}
       </h2>
-      {hasSummary ? (
-        <>
-          {summary.state === "stale" && <p className="text-default-600 text-sm">{t("summaryStale")}</p>}
-          <p lang={summary.language} dir="auto" className="break-words whitespace-pre-wrap">
-            {summary.text}
-          </p>
-          {summary.is_ai_generated && <p className="text-default-600 text-xs">{t("summaryNote")}</p>}
-          {summary.coverage && summary.coverage.updates_included < summary.coverage.updates_total && (
-            <p className="text-default-600 text-sm">
-              {t("summaryCoverage", {
-                included: summary.coverage.updates_included,
-                total: summary.coverage.updates_total,
-              })}
-            </p>
-          )}
-        </>
-      ) : (
+      {summary.state === "stale" && <p className="text-default-600 text-sm">{t("summaryStale")}</p>}
+      <p lang={summary.language} dir="auto" className="break-words whitespace-pre-wrap">
+        {summary.text}
+      </p>
+      {summary.is_ai_generated && <p className="text-default-600 text-xs">{t("summaryNote")}</p>}
+      {summary.coverage && summary.coverage.updates_included < summary.coverage.updates_total && (
         <p className="text-default-600 text-sm">
-          {summary.state === "pending" ? t("summaryPending") : t("summaryUnavailable")}
+          {t("summaryCoverage", {
+            included: summary.coverage.updates_included,
+            total: summary.coverage.updates_total,
+          })}
         </p>
       )}
     </section>

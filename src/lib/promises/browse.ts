@@ -165,14 +165,17 @@ export function formatCivil(value: string, locale: string, options?: Intl.DateTi
 // Keep the site's Western digits and use the Syrian month names from the Arabic designs.
 const dateLocale = (locale: string) => (locale === "ar" ? "ar-SY-u-nu-latn" : locale);
 
-export function formatStamp(
-  value: string,
-  locale: string,
-  options: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" },
-) {
+export function formatStamp(value: string, locale: string, options?: Intl.DateTimeFormatOptions) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(dateLocale(locale), { ...options, timeZone: DAMASCUS }).format(date);
+  const display =
+    options ??
+    (locale === "ar"
+      ? ({ day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" } as const)
+      : ({ dateStyle: "medium", timeStyle: "short" } as const));
+  return new Intl.DateTimeFormat(dateLocale(locale), { ...display, calendar: "gregory", timeZone: DAMASCUS }).format(
+    date,
+  );
 }
 
 export function safeSourceUrl(value: string): string | undefined {

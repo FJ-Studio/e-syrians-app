@@ -90,6 +90,7 @@ export function PromiseFilters({
               <ModalBody className="gap-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Select
+                    classNames={{ trigger: "shadow-none" }}
                     label={t("assessment")}
                     selectedKeys={values.assessment ? [values.assessment] : []}
                     placeholder={t("anyAssessment")}
@@ -100,6 +101,7 @@ export function PromiseFilters({
                     ))}
                   </Select>
                   <Select
+                    classNames={{ trigger: "shadow-none" }}
                     label={t("deadlineStatus")}
                     selectedKeys={values.deadline_state ? [values.deadline_state] : []}
                     placeholder={t("anyDeadline")}
@@ -114,6 +116,7 @@ export function PromiseFilters({
                   {(["subject", "area"] as const).map((kind) => (
                     <Select
                       key={kind}
+                      classNames={{ trigger: "shadow-none" }}
                       label={t(kind)}
                       selectedKeys={values[`${kind}_id`] ? [values[`${kind}_id`]] : []}
                       placeholder={t("any")}
@@ -307,6 +310,7 @@ export function PromiseListControls({ browse, deadlineOrder }: { browse: Browse;
     <div className="grid gap-3 sm:flex">
       <Select
         className="sm:max-w-72"
+        classNames={{ trigger: "shadow-none" }}
         label={t("deadlineDates")}
         selectedKeys={browse.deadlineState ? [browse.deadlineState] : []}
         placeholder={t("anyDate")}
@@ -328,6 +332,7 @@ export function PromiseListControls({ browse, deadlineOrder }: { browse: Browse;
       </Select>
       <Select
         className="sm:max-w-72"
+        classNames={{ trigger: "shadow-none" }}
         label={t("sort")}
         selectedKeys={[sort]}
         disallowEmptySelection

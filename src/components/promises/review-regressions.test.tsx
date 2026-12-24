@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import en from "../../../messages/en.json";
 import { DirectoryProposalForm } from "./directory-proposal-form";
-import { Pager } from "./presentation";
+import { Pager, panel, surface } from "./presentation";
 import { PromiseRecordForm } from "./record-form";
 import { PromiseSearch } from "./search";
 import { PromiseSectionNav } from "./section-nav";
@@ -32,6 +32,12 @@ const render = (node: ReactNode) =>
   );
 
 describe("web review regressions", () => {
+  it("keeps shared Promise Tracker panels flat, including contribution forms", () => {
+    expect(panel).not.toContain("shadow");
+    expect(surface).not.toContain("shadow");
+    const html = render(<RecordHeading />);
+    expect(html).not.toContain("shadow-small");
+  });
   it.each(["/promises/directory", "/promises/directory/propose/official", "/promises/directory/institutions/example"])(
     "marks the directory section current on %s",
     (path) => {

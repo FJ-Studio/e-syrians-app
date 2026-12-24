@@ -1,7 +1,6 @@
 import { Link as LocalizedLink } from "@/i18n/routing";
 import { useTranslations } from "next-intl";
 import { FC } from "react";
-import useInitiatives from "../hooks/localization/initiatives";
 import Container from "./container";
 import FooterConnect from "./footer-connect";
 import StatusBadge from "./status-badge";
@@ -10,15 +9,16 @@ import ThemedLogo from "./themed-logo";
 
 const Footer: FC = () => {
   const t = useTranslations();
-  const initiatives = useInitiatives();
   const groups = [
     {
       key: "explore",
       title: t("footer.explore"),
-      links: initiatives.map((initiative) => ({
-        href: initiative.link,
-        label: initiative.link === "/feature-requests" ? t("header.nav.features") : initiative.title,
-      })),
+      links: [
+        { href: "/census", label: t("initiatives.census.title") },
+        { href: "/polls", label: t("initiatives.polls.title") },
+        { href: "/promises", label: t("header.nav.promises") },
+        { href: "/feature-requests", label: t("header.nav.features") },
+      ],
     },
     {
       key: "support",

@@ -21,7 +21,7 @@ import {
 import type { Locale } from "@/lib/types/locale";
 import { useTranslations } from "next-intl";
 import { PromiseFilters, PromiseListControls } from "./filters";
-import { Pager, PromiseIcon, PublicPromiseRow, quietButton, RetryNotice, surface } from "./presentation";
+import { masthead, Pager, PromiseIcon, PublicPromiseRow, quietButton, RetryNotice, surface } from "./presentation";
 import { ResponsiveDisclosure } from "./responsive-disclosure";
 import { PromiseSearch } from "./search";
 import { RecordPromiseLink } from "./submission-view";
@@ -78,17 +78,19 @@ export function PromiseBrowse({
     browse.day && monthItems ? monthItems.filter(({ deadline }) => !overlapsDay(deadline, browse.day)) : [];
 
   return (
-    <div className="space-y-5">
-      <div className="relative flex flex-col items-start justify-between gap-3 sm:flex-row">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-default-700 text-2xl font-bold sm:text-3xl">{t("title")}</h1>
-          <p className="text-foreground mt-2 max-w-3xl text-sm leading-relaxed sm:text-base">{t("intro")}</p>
+    <div className="space-y-6">
+      <header
+        className={`${masthead} relative flex flex-col items-start justify-between gap-5 lg:flex-row lg:items-center`}
+      >
+        <div className="min-w-0 flex-1 space-y-3">
+          <h1 className="text-default-700 text-3xl font-bold sm:text-4xl">{t("title")}</h1>
+          <p className="text-foreground max-w-2xl text-sm leading-relaxed sm:text-base">{t("intro")}</p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <PromiseFilters key={returnQuery} browse={browse} locale={locale} {...directory} />
           <RecordPromiseLink />
         </div>
-      </div>
+      </header>
 
       <div className="relative flex flex-wrap items-center gap-2 sm:gap-3">
         <nav aria-label={t("view")} className="bg-default-100 rounded-medium flex w-full shrink-0 gap-1 p-1 sm:w-auto">
@@ -103,9 +105,7 @@ export function PromiseBrowse({
               aria-current={browse.view === view ? "page" : undefined}
               className={
                 "rounded-small flex flex-1 items-center justify-center gap-2 px-4 py-2 text-sm font-semibold sm:flex-initial " +
-                (browse.view === view
-                  ? "bg-content1 text-foreground shadow-small"
-                  : "text-default-700 hover:bg-default-200")
+                (browse.view === view ? "bg-content1 text-foreground" : "text-default-700 hover:bg-default-200")
               }
             >
               <PromiseIcon name={view === "calendar" ? "calendar" : "list"} />
@@ -123,21 +123,21 @@ export function PromiseBrowse({
       </div>
       {!calendar && <PromiseListControls browse={browse} deadlineOrder={deadlineOrder} />}
 
-      <div className={`${surface} shadow-small ${calendar ? "grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" : ""}`}>
+      <div className={calendar ? "grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" : surface}>
         {calendar && <Calendar browse={browse} locale={locale} items={monthItems} complete={completeMonth} />}
         <section
           aria-labelledby="promise-results"
-          className={`min-w-0 space-y-4 p-4 sm:p-6 ${calendar ? "border-default-200 border-t lg:border-s lg:border-t-0" : ""}`}
+          className={`min-w-0 space-y-5 p-4 sm:p-6 ${calendar ? surface : ""}`}
         >
-          <header className="flex flex-wrap items-center justify-between gap-3">
+          <header className="border-default-200 flex flex-wrap items-center justify-between gap-3 border-b pb-5">
             <div className="flex min-w-0 items-center gap-3">
               {calendar && browse.day && (
                 <span
                   aria-hidden="true"
-                  className="bg-primary/10 text-primary dark:text-foreground rounded-medium grid size-12 shrink-0 content-center text-center text-xs"
+                  className="bg-primary text-primary-foreground rounded-medium grid min-h-14 w-14 shrink-0 content-center gap-0.5 py-1 text-center text-xs tabular-nums"
                 >
                   <span>{formatCivil(browse.day, locale, { month: "short" })}</span>
-                  <strong className="text-lg">{formatCivil(browse.day, locale, { day: "numeric" })}</strong>
+                  <strong className="text-xl">{formatCivil(browse.day, locale, { day: "numeric" })}</strong>
                 </span>
               )}
               <div className="space-y-1">
@@ -332,8 +332,10 @@ function RowGroup({
   list?: Browse;
 }) {
   return (
-    <div className="border-default-200 border-t pt-3">
-      <h3 className="text-default-700 text-sm font-semibold">{title}</h3>
+    <div className="space-y-1">
+      <h3 className="bg-primary/5 text-primary dark:text-foreground rounded-medium px-3 py-2.5 text-sm font-semibold">
+        {title}
+      </h3>
       <Rows items={items} returnQuery={returnQuery} list={list} />
     </div>
   );
@@ -409,9 +411,9 @@ function Calendar({
   const calendarControl =
     "inline-flex min-h-8 items-center justify-center rounded-full bg-default/40 px-3 text-sm font-medium text-default-700 hover:bg-default/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
   return (
-    <section aria-label={t("calendar")} className="min-w-0 space-y-4 p-4 sm:p-6">
+    <section aria-label={t("calendar")} className={`${surface} bg-default-50/60 min-w-0 space-y-5 p-4 sm:p-6`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-default-700 text-base font-semibold sm:text-lg">{title}</h2>
+        <h2 className="text-default-700 text-lg font-semibold sm:text-xl">{title}</h2>
         <div className="flex items-center gap-1">
           <Link
             href={browseLink(browse, { month: browse.today.slice(0, 7), day: browse.today, page: null })}
@@ -438,7 +440,7 @@ function Calendar({
           })}
         </div>
       </div>
-      <div className="grid grid-cols-7 gap-x-0 gap-y-1 text-center" data-calendar-rows="6">
+      <div className="grid grid-cols-7 gap-x-0 gap-y-1 text-center tabular-nums" data-calendar-rows="6">
         {Array.from({ length: 7 }, (_, i) => (
           <span key={i} aria-hidden="true" className="text-default-500 pb-2 text-xs font-medium">
             <span className="sm:hidden">

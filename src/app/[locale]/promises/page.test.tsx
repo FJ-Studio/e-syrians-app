@@ -1,3 +1,4 @@
+import { masthead } from "@/components/promises/presentation";
 import type { Attribution, Deadline, History, PromiseCard, PromiseDetail, Update } from "@/lib/promises/api";
 import type { SearchParams } from "@/lib/promises/browse";
 import type { Locale } from "@/lib/types/locale";
@@ -8,11 +9,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../../messages/ar.json";
 import en from "../../../../messages/en.json";
 import ku from "../../../../messages/ku.json";
-import PromiseDetailPage from "./[id]/page";
+import PromiseDetailPage, { generateMetadata } from "./[id]/page";
 import PromisesPage from "./page";
 
 const authMock = vi.hoisted(() => vi.fn());
 vi.mock("../../../../auth", () => ({ auth: authMock }));
+vi.mock("next-intl/server", async () => {
+  const { createTranslator } = await import("next-intl");
+  const translations = {
+    en: (await import("../../../../messages/en.json")).default,
+    ar: (await import("../../../../messages/ar.json")).default,
+    ku: (await import("../../../../messages/ku.json")).default,
+  };
+  return {
+    getTranslations: async ({ locale, namespace }: { locale: Locale; namespace: "promise_tracker" }) =>
+      createTranslator({ locale, messages: translations[locale], namespace }),
+  };
+});
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
@@ -139,6 +152,32 @@ afterEach(() => {
 });
 
 describe("Promise Tracker calendar page", () => {
+  it.each(["en", "ar", "ku"] as const)(
+    "keeps a spacious branded masthead and independently sized calendar/agenda in %s",
+    async (locale) => {
+      respondTo(() => ok(makePage("entries", [exact], 100)));
+      const html = await browse({ month, day }, locale);
+      const header = html.match(/<header\b[\s\S]*?<\/header>/)?.[0] ?? "";
+      for (const token of masthead.split(" ")) expect(header).toContain(token);
+      expect(header).toContain("flex-col");
+      expect(header).toContain("lg:flex-row");
+      expect(header).toContain(messages[locale].promise_tracker.title);
+      expect(header).toContain("max-w-2xl");
+      const calendar =
+        html.match(new RegExp(`<section aria-label="${messages[locale].promise_tracker.calendar}"[^>]*>`))?.[0] ?? "";
+      const agenda = html.match(/<section aria-labelledby="promise-results"[^>]*>/)?.[0] ?? "";
+      expect(calendar).toContain("bg-default-50/60");
+      expect(calendar).toContain("rounded-large");
+      expect(agenda).toContain("rounded-large");
+      expect(calendar).not.toContain("shadow-");
+      expect(agenda).not.toContain("shadow-");
+      expect(html).toContain("grid items-start gap-6");
+      expect(html).toContain('data-calendar-rows="6"');
+      expect(html).toContain('aria-current="date"');
+      expect(html).toContain(exact.original.title);
+      expect(fetchMock.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
+    },
+  );
   it("explains an unfiltered empty month plainly and links to a later deadline", async () => {
     respondTo((url) => ok(makePage("entries", url.searchParams.get("from") === "2028-02-01" ? [] : [exact], 100)));
     const html = await browse({ month: "2028-02" });
@@ -220,6 +259,33 @@ describe("Promise Tracker calendar page", () => {
 });
 
 describe("Promise Tracker list page", () => {
+  it.each(["en", "ar", "ku"] as const)(
+    "shares the branded header and readable flat month groups in %s",
+    async (locale) => {
+      respondTo(() => ok(makePage("promises", [undated, monthOnly, exact], 100)));
+      const html = await browse({ view: "list", q: "library" }, locale);
+      const header = html.match(/<header\b[\s\S]*?<\/header>/)?.[0] ?? "";
+      for (const token of masthead.split(" ")) expect(header).toContain(token);
+      const groups = [...html.matchAll(/<h3 class="([^"]+)"/g)].map(([, classes]) => classes);
+      expect(groups).toHaveLength(2);
+      expect(groups.every((classes) => classes.includes("bg-primary/5"))).toBe(true);
+      const rows = [...html.matchAll(/<article\b[^>]*>/g)].map(([tag]) => tag);
+      expect(rows).toHaveLength(3);
+      expect(rows.every((tag) => tag.includes("py-5") && !tag.includes("shadow-"))).toBe(true);
+      expect(html).toContain("tabular-nums");
+      expect(html).not.toContain("shadow-small");
+      const selectors = [...html.matchAll(/<button\b(?=[^>]*data-slot="trigger")[^>]*>/g)].map(([tag]) => tag);
+      expect(selectors).toHaveLength(2);
+      expect(selectors.every((tag) => tag.includes("shadow-none") && !tag.includes("shadow-sm"))).toBe(true);
+      expect(hrefs(html)).toContainEqual(
+        new URL(`/${locale}/promises?q=library&month=${month}&day=${day}`, siteOrigin),
+      );
+      const detailLink = hrefs(html).find(({ pathname }) => pathname === `/${locale}/promises/${id}`);
+      expect(detailLink?.searchParams.get("back")).toBe("view=list&q=library");
+      expect(requests("/promises")).toHaveLength(1);
+    },
+  );
+
   it("groups a complete result by deadline and makes precise date tokens link to the calendar", async () => {
     const april = card("Open the archive", deadline("exact", "2028-04-02"), 6);
     respondTo(() => ok(makePage("promises", [undated, april, monthOnly, exact], 100)));
@@ -345,7 +411,7 @@ describe("Promise Tracker detail page", () => {
       "en",
     );
 
-    expect(html).toMatch(/<h1\b[^>]*lang="ar"[^>]*dir="auto"[^>]*>إعادة فتح المكتبة/);
+    expect(html).toMatch(/<h1\b[^>]*lang="ar"[^>]*class="[^"]*text-start[^"]*"><bdi dir="auto">إعادة فتح المكتبة/);
     appearsInOrder(
       html,
       "Current deadline",
@@ -445,7 +511,9 @@ describe("Promise Tracker detail page", () => {
     });
 
     const html = render(await detailPage({}, "ku"), "ku");
-    appearsInOrder(html, detail.original.text, ku.promise_tracker.summaryUnavailable, ku.promise_tracker.noUpdates);
+    appearsInOrder(html, detail.original.text, ku.promise_tracker.noUpdates);
+    expect(html).not.toContain(ku.promise_tracker.summaryUnavailable);
+    expect(html).not.toContain("border-dashed");
     expect(html.split(detail.original.text)).toHaveLength(2);
     expect(html).not.toContain(ku.promise_tracker.summaryNote);
   });
@@ -459,5 +527,58 @@ describe("Promise Tracker detail page", () => {
   it("does not query the API for an invalid promise ID", async () => {
     await expect(detailPage({}, "en", "invalid-id")).rejects.toMatchObject({ digest: expect.stringMatching(/;404$/) });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("uses the public promise title and original excerpt for tab and sharing metadata", async () => {
+    respondTo(() =>
+      ok({
+        ...detail,
+        original: { ...detail.original, text: "  A fictional statement.\nWith another line. " + "x".repeat(200) },
+      }),
+    );
+    const metadata = await generateMetadata({ params: Promise.resolve({ locale: "en", id }) });
+    expect(metadata).toMatchObject({
+      title: detail.original.title,
+      description: expect.stringMatching(/^A fictional statement\. With another line\. /),
+      openGraph: { title: detail.original.title, type: "article", images: [{ alt: detail.original.title }] },
+      twitter: { title: detail.original.title, card: "summary_large_image" },
+    });
+    expect(String(metadata.description)).toHaveLength(180);
+    expect(metadata.openGraph?.description).toBe(metadata.description);
+    expect(metadata.twitter?.description).toBe(metadata.description);
+    expect(authMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls).toHaveLength(1);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ cache: "no-store", headers: { "Accept-Language": "en" } });
+    expect(fetchMock.mock.calls[0][1]?.headers).not.toHaveProperty("Authorization");
+  });
+
+  it.each([404, 503])("does not expose a title or preview after a %s response", async (status) => {
+    respondTo(() => new Response(null, { status }));
+    expect(await generateMetadata({ params: Promise.resolve({ locale: "ar", id }) })).toEqual({
+      title: ar.promise_tracker.notFound,
+      robots: { index: false, follow: false },
+    });
+  });
+
+  it("does not fetch invalid metadata IDs or trust URL values as titles", async () => {
+    expect(
+      await generateMetadata({ params: Promise.resolve({ locale: "en", id: "private-title?back=secret" }) }),
+    ).toEqual({
+      title: en.promise_tracker.notFound,
+      robots: { index: false, follow: false },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not persist metadata across reads when a promise is taken down", async () => {
+    respondTo(() => ok(detail));
+    expect(await generateMetadata({ params: Promise.resolve({ locale: "en", id }) })).toMatchObject({
+      title: detail.original.title,
+    });
+    respondTo(() => missing());
+    expect(await generateMetadata({ params: Promise.resolve({ locale: "en", id }) })).toEqual({
+      title: en.promise_tracker.notFound,
+      robots: { index: false, follow: false },
+    });
   });
 });

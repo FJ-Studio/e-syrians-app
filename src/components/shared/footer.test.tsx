@@ -30,11 +30,12 @@ function hrefs(markup: string) {
 const escapeHtml = (text: string) => text.replaceAll("&", "&amp;");
 
 describe.each(["en", "ar", "ku"] as const)("footer navigation in %s", (locale) => {
-  it("groups all ten existing destinations into three clearly named sections", () => {
+  it("groups all eleven destinations into three clearly named sections", () => {
     const markup = render(locale);
     expect(hrefs(group(markup, "explore"))).toEqual([
       `/${locale}/census`,
       `/${locale}/polls`,
+      `/${locale}/promises`,
       `/${locale}/feature-requests`,
     ]);
     expect(hrefs(group(markup, "support"))).toEqual([
@@ -57,6 +58,8 @@ describe.each(["en", "ar", "ku"] as const)("footer navigation in %s", (locale) =
       expect(group(markup, key)).toContain(escapeHtml(title));
     }
     expect(group(markup, "explore")).toContain(messages[locale].header.nav.features);
+    expect(group(markup, "explore")).toContain(`href="/${locale}/promises"`);
+    expect(group(markup, "explore")).toContain(messages[locale].header.nav.promises);
     expect(markup).not.toContain(`>${messages[locale].footer.links}</h`);
   });
 

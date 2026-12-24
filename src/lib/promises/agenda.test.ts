@@ -12,7 +12,7 @@ import {
   sortByDeadline,
 } from "./agenda";
 import type { CardsPage, Deadline, PromiseCard } from "./api";
-import { apiBrowseQuery, formatCivil, monthDays, parseBrowse } from "./browse";
+import { apiBrowseQuery, formatCivil, formatStamp, monthDays, parseBrowse } from "./browse";
 
 const makeDeadline = (type: Deadline["type"], start?: string, end = start): Deadline => ({
   type,
@@ -57,6 +57,14 @@ describe("web calendar and list presentation", () => {
   });
   it("formats Arabic calendar dates with Syrian month names and the site's digits", () => {
     expect(formatCivil("2028-03-12", "ar")).toBe("12 آذار 2028");
+  });
+
+  it("formats Arabic publication times with the same written months, retaining Damascus time and explicit formats", () => {
+    expect(formatStamp("2026-12-23T22:30:00Z", "ar")).toContain("24 كانون الأول 2026");
+    expect(formatStamp("2026-12-23T22:30:00Z", "ar")).not.toContain("/");
+    expect(formatStamp("2026-12-23T22:30:00Z", "en")).toContain("Dec 24, 2026");
+    expect(formatStamp("2026-12-23T22:30:00Z", "ar", { day: "numeric", month: "short" })).toBe("24 كانون الأول");
+    expect(formatStamp("not-a-stamp", "ar")).toBe("not-a-stamp");
   });
 
   it("requests the complete month separately without losing day filters", () => {

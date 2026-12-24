@@ -1,10 +1,20 @@
 import { Link } from "@/i18n/routing";
 import type { Attribution, Deadline, Person, PromiseCard, Responsibility, Source } from "@/lib/promises/api";
-import { assessments, deadlineStates, formatCivil, formatStamp, safeSourceUrl } from "@/lib/promises/browse";
+import {
+  assessments,
+  deadlineStates,
+  formatCivil,
+  formatStamp,
+  isPromiseId,
+  safeSourceUrl,
+} from "@/lib/promises/browse";
+import { directoryProfileHref } from "@/lib/promises/directory";
 import { useLocale, useTranslations } from "next-intl";
 
-export const panel = "rounded-large border border-default-200 bg-content1 p-4 shadow-small sm:p-5";
+export const panel = "rounded-large border border-default-200 bg-content1 p-4 sm:p-5";
 export const surface = "rounded-large border border-default-200 bg-content1";
+export const masthead =
+  "rounded-large border border-primary/10 bg-primary/5 p-5 sm:p-8 dark:border-primary/25 dark:bg-primary/10";
 export const quietButton =
   "inline-flex min-h-10 items-center justify-center rounded-medium bg-default/40 text-default-foreground px-3 py-2 text-sm font-medium hover:bg-default/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 export const primaryButton =
@@ -39,30 +49,48 @@ export function deadlineLabel(deadline: Deadline, locale: string, t: Translate):
   }
 }
 
-export function PromiseBadges({ deadline, assessment }: { deadline: string; assessment: string }) {
+export function DeadlineBadge({ state }: { state: string }) {
   const t = useTranslations("promise_tracker");
-  const deadlineLabel = deadlineStates.find((state) => state === deadline);
-  const assessmentLabel = assessments.find((status) => status === assessment);
+  const code = deadlineStates.find((known) => known === state);
+  if (!code || code === "undated" || code === "dated") return null;
+  return (
+    <span
+      className={`rounded-small inline-flex items-center gap-1 border px-2 py-0.5 text-xs font-medium ${code === "overdue" || code === "past" ? "border-warning text-default-800" : "border-default-300 text-default-700"}`}
+    >
+      <PromiseIcon name="clock" className="size-3" />
+      {t(`deadlineStates.${code}`)}
+    </span>
+  );
+}
+
+export function AssessmentBadge({ status }: { status: string }) {
+  const t = useTranslations("promise_tracker");
+  const code = assessments.find((known) => known === status);
+  const tone =
+    code === "fulfilled"
+      ? "bg-success-100 text-success-800"
+      : code === "not_fulfilled"
+        ? "bg-danger-100 text-danger-800"
+        : code === "in_progress" || code === "partially_fulfilled"
+          ? "bg-primary/10 text-primary dark:text-foreground"
+          : "bg-default-100 text-default-700";
+  return code ? (
+    <span className={`${tone} inline-flex rounded-full px-2.5 py-1 text-xs font-medium`}>
+      {t(`assessments.${code}`)}
+    </span>
+  ) : null;
+}
+
+export function PromiseBadges({ deadline, assessment }: { deadline: string; assessment: string }) {
   return (
     <div className="flex flex-wrap gap-1.5 text-xs font-medium md:flex-col md:items-end">
-      {deadlineLabel && deadlineLabel !== "undated" && deadlineLabel !== "dated" && (
-        <span
-          className={`rounded-small inline-flex items-center gap-1 border px-2 py-0.5 ${deadlineLabel === "overdue" || deadlineLabel === "past" ? "border-warning text-default-800" : "border-default-300 text-default-700"}`}
-        >
-          <PromiseIcon name="clock" className="size-3" />
-          {t(`deadlineStates.${deadlineLabel}`)}
-        </span>
-      )}
-      {assessmentLabel && (
-        <span className="bg-default-100 text-default-700 rounded-full px-2 py-0.5">
-          {t(`assessments.${assessmentLabel}`)}
-        </span>
-      )}
+      <DeadlineBadge state={deadline} />
+      <AssessmentBadge status={assessment} />
     </div>
   );
 }
 
-export function ResponsibleParties({ parties }: { parties: Responsibility[] }) {
+export function ResponsibleParties({ parties, linked = false }: { parties: Responsibility[]; linked?: boolean }) {
   const named = parties.filter((party) => party.official_name || party.institution_name || party.role);
   if (!named.length) return null;
   return (
@@ -70,15 +98,39 @@ export function ResponsibleParties({ parties }: { parties: Responsibility[] }) {
       {named.map((party, index) => (
         <li key={index} className="break-words">
           {[
-            [party.official_name, party.official_language],
-            [party.role, party.role_language],
-            [party.institution_name, party.institution_language],
+            {
+              value: party.official_name,
+              lang: party.official_language,
+              href:
+                party.official_id && isPromiseId(party.official_id)
+                  ? directoryProfileHref("officials", party.official_id)
+                  : null,
+            },
+            { value: party.role, lang: party.role_language, href: null },
+            {
+              value: party.institution_name,
+              lang: party.institution_language,
+              href:
+                party.institution_id && isPromiseId(party.institution_id)
+                  ? directoryProfileHref("institutions", party.institution_id)
+                  : null,
+            },
           ]
-            .filter(([value]) => Boolean(value))
-            .map(([value, lang], position) => (
+            .filter(({ value }) => Boolean(value))
+            .map(({ value, lang, href }, position) => (
               <span key={position}>
                 {position > 0 && " · "}
-                <bdi lang={lang}>{value}</bdi>
+                {linked && href ? (
+                  <Link
+                    href={href}
+                    prefetch={false}
+                    className="hover:text-primary dark:hover:text-primary-light decoration-default-300 underline underline-offset-4"
+                  >
+                    <bdi lang={lang}>{value}</bdi>
+                  </Link>
+                ) : (
+                  <bdi lang={lang}>{value}</bdi>
+                )}
               </span>
             ))}
         </li>
@@ -100,7 +152,7 @@ export function PublicPromiseRow({
   const locale = useLocale();
   const detail = `/promises/${item.id}${returnQuery ? `?${new URLSearchParams({ back: returnQuery })}` : ""}`;
   return (
-    <article className="group hover:bg-default-100/60 rounded-small relative -mx-2 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 px-2 py-3 sm:gap-4">
+    <article className="group hover:bg-primary/5 rounded-medium relative -mx-2 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 px-2 py-5 transition-colors sm:gap-4">
       {calendarHref ? (
         <Link
           href={calendarHref}
@@ -118,7 +170,7 @@ export function PublicPromiseRow({
           <Link
             href={detail}
             prefetch={false}
-            className="text-foreground group-hover:text-primary focus-visible:outline-primary rounded-small block font-semibold break-words before:absolute before:inset-0 focus-visible:outline-2"
+            className="text-foreground group-hover:text-primary dark:group-hover:text-primary-light focus-visible:outline-primary rounded-small block text-base leading-relaxed font-semibold break-words before:absolute before:inset-0 focus-visible:outline-2"
           >
             <bdi lang={item.original.language}>{item.original.title}</bdi>
           </Link>
@@ -141,14 +193,16 @@ export function PublicPromiseRow({
   );
 }
 
-export function DeadlineToken({ deadline }: { deadline: Deadline }) {
+export function DeadlineToken({ deadline, prominent = false }: { deadline: Deadline; prominent?: boolean }) {
   const t = useTranslations("promise_tracker");
   const locale = useLocale();
   const date = deadline.type === "relative" ? deadline.period?.end_on : deadline.period?.start_on;
   const exact = date && (deadline.type === "exact" || deadline.type === "relative");
+  const range = deadline.type === "range" && deadline.period;
+  const sameMonth = range && range.start_on.slice(0, 7) === range.end_on.slice(0, 7);
   return (
     <span
-      className={`rounded-medium grid min-h-12 w-12 shrink-0 content-center gap-0.5 px-1 py-1 text-center text-xs leading-tight sm:w-14 ${date ? "bg-primary/10 text-primary dark:text-foreground" : "bg-default-100 text-default-700"}`}
+      className={`rounded-medium grid shrink-0 content-center gap-0.5 border px-1 py-2 text-center text-xs leading-tight tabular-nums ${prominent ? "min-h-16 w-16 sm:w-20" : "min-h-12 w-12 sm:w-14"} ${date ? "border-primary/10 bg-primary/10 text-primary dark:text-foreground" : "border-default-200 bg-default-100 text-default-700"}`}
     >
       <span className="sr-only">{deadlineLabel(deadline, locale, t)}</span>
       {exact && (
@@ -156,18 +210,27 @@ export function DeadlineToken({ deadline }: { deadline: Deadline }) {
           {formatCivil(date, locale, { month: "short" })}
         </span>
       )}
-      <span aria-hidden="true" className={`block font-semibold ${exact ? "text-base" : ""}`}>
-        {exact ? (
-          formatCivil(date, locale, { day: "numeric" })
-        ) : date && deadline.type === "month" ? (
-          formatCivil(date, locale, { month: "short" })
-        ) : date && deadline.type === "year" ? (
-          formatCivil(date, locale, { year: "numeric" })
-        ) : deadline.type === "range" ? (
-          <PromiseIcon name="calendar" className="mx-auto" />
-        ) : (
-          "—"
-        )}
+      {range && (
+        <span aria-hidden="true" className="block text-[11px]">
+          {formatCivil(range.start_on, locale, sameMonth ? { month: "short" } : { month: "short", day: "numeric" })}
+        </span>
+      )}
+      <span
+        aria-hidden="true"
+        dir={range && sameMonth ? "ltr" : undefined}
+        className={`block font-semibold ${prominent ? (exact ? "text-2xl" : "text-base") : exact ? "text-lg" : ""}`}
+      >
+        {exact
+          ? formatCivil(date, locale, { day: "numeric" })
+          : date && deadline.type === "month"
+            ? formatCivil(date, locale, { month: "short" })
+            : date && deadline.type === "year"
+              ? formatCivil(date, locale, { year: "numeric" })
+              : range
+                ? sameMonth
+                  ? `${formatCivil(range.start_on, locale, { day: "numeric" })}–${formatCivil(range.end_on, locale, { day: "numeric" })}`
+                  : `–${formatCivil(range.end_on, locale, { month: "short", day: "numeric" })}`
+                : "—"}
       </span>
     </span>
   );
@@ -277,7 +340,13 @@ export function RetryNotice({ framed = true }: { framed?: boolean }) {
 
 export const personName = (person: Person) => [person.name, person.surname].filter(Boolean).join(" ");
 
-export function PublicAttribution({ attribution }: { attribution: Attribution }) {
+export function PublicAttribution({
+  attribution,
+  omitMatching,
+}: {
+  attribution: Attribution;
+  omitMatching?: Attribution;
+}) {
   const t = useTranslations("promise_tracker");
   const locale = useLocale();
   const people = [
@@ -285,19 +354,28 @@ export function PublicAttribution({ attribution }: { attribution: Attribution })
     ["editor", attribution.editor],
     ["approver", attribution.approver],
   ] as const;
+  const visiblePeople = people.filter((pair): pair is typeof pair & [(typeof pair)[0], Person] => {
+    const [label, person] = pair;
+    return Boolean(
+      person &&
+      (person.is_deleted || personName(person)) &&
+      !(omitMatching && samePersonCredit(person, omitMatching[label])),
+    );
+  });
+  const submitted = attribution.submitted_at && attribution.submitted_at !== omitMatching?.submitted_at;
+  const edited = attribution.edited_at && attribution.edited_at !== omitMatching?.edited_at;
+  if (!visiblePeople.length && !submitted && !edited) return null;
   return (
     <dl className="text-default-600 grid gap-2 text-sm sm:grid-cols-2">
-      {people.map(([label, person]) =>
-        person && (person.is_deleted || personName(person)) ? (
-          <div key={label}>
-            <dt className="text-default-700 font-medium">{t(label)}</dt>
-            <dd>
-              <bdi>{person.is_deleted ? t("deletedUser") : personName(person)}</bdi>
-            </dd>
-          </div>
-        ) : null,
-      )}
-      {attribution.submitted_at && (
+      {visiblePeople.map(([label, person]) => (
+        <div key={label}>
+          <dt className="text-default-700 font-medium">{t(label)}</dt>
+          <dd>
+            <bdi>{person.is_deleted ? t("deletedUser") : personName(person)}</bdi>
+          </dd>
+        </div>
+      ))}
+      {submitted && attribution.submitted_at && (
         <div>
           <dt className="text-default-700 font-medium">{t("submittedOn")}</dt>
           <dd>
@@ -305,7 +383,7 @@ export function PublicAttribution({ attribution }: { attribution: Attribution })
           </dd>
         </div>
       )}
-      {attribution.edited_at && (
+      {edited && attribution.edited_at && (
         <div>
           <dt className="text-default-700 font-medium">{t("editedOn")}</dt>
           <dd>
@@ -314,6 +392,17 @@ export function PublicAttribution({ attribution }: { attribution: Attribution })
         </div>
       )}
     </dl>
+  );
+}
+
+function samePersonCredit(one: Person, other: Person | null) {
+  // Two deleted-user placeholders are not evidence that the historical actors were the same person.
+  return (
+    other &&
+    one.id !== null &&
+    one.id === other.id &&
+    one.is_deleted === other.is_deleted &&
+    personName(one) === personName(other)
   );
 }
 
@@ -327,22 +416,29 @@ export function Sources({ items }: { items: Source[] }) {
         const language = source.language ?? source.source_language;
         return (
           <li key={source.id ?? index} className="border-default-200 border-s-2 ps-3">
-            {href ? (
-              <a
-                href={href}
-                className="text-primary font-medium break-words underline underline-offset-2"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
+            <div className="flex flex-wrap items-baseline gap-x-1.5">
+              <span className="text-default-600 text-xs">{t("sourcePublisherLabel")}:</span>
+              {href ? (
+                <a
+                  href={href}
+                  className="text-primary dark:text-primary-light font-medium break-words underline underline-offset-2"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <bdi lang={language}>{source.publisher}</bdi>
+                  <span className="sr-only"> ({t("opensNewTab")})</span>
+                </a>
+              ) : (
                 <bdi lang={language}>{source.publisher}</bdi>
-                <span className="sr-only"> ({t("opensNewTab")})</span>
-              </a>
-            ) : (
-              <bdi lang={language}>{source.publisher}</bdi>
-            )}
-            {source.published_on && (
-              <p className="text-default-600 text-sm">
-                <time dateTime={source.published_on}>{formatCivil(source.published_on, locale)}</time>
+              )}
+            </div>
+            {(href || source.published_on) && (
+              <p className="text-default-600 flex flex-wrap items-baseline gap-x-2 text-sm">
+                {href && <bdi dir="ltr">{new URL(href).hostname}</bdi>}
+                {href && source.published_on && <span aria-hidden="true">·</span>}
+                {source.published_on && (
+                  <time dateTime={source.published_on}>{formatCivil(source.published_on, locale)}</time>
+                )}
               </p>
             )}
             {source.excerpt && (

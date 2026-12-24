@@ -47,7 +47,7 @@ export function PromiseDirectory({
               href={directoryHref({ ...search, kind, page: 1 })}
               prefetch={false}
               aria-current={kind === search.kind ? "page" : undefined}
-              className={`rounded-small flex flex-1 items-center justify-center gap-2 px-4 py-2 text-sm font-semibold sm:flex-initial ${kind === search.kind ? "bg-content1 text-foreground shadow-small" : "text-default-700 hover:bg-default-200"}`}
+              className={`rounded-small flex flex-1 items-center justify-center gap-2 px-4 py-2 text-sm font-semibold sm:flex-initial ${kind === search.kind ? "bg-content1 text-foreground" : "text-default-700 hover:bg-default-200"}`}
             >
               <PromiseIcon name={kind === "officials" ? "user" : "institution"} />
               {t(kind === "officials" ? "directoryOfficials" : "directoryInstitutions")}
@@ -68,7 +68,7 @@ export function PromiseDirectory({
       </div>
 
       {page ? (
-        <section aria-labelledby="directory-results" className={`${surface} shadow-small`}>
+        <section aria-labelledby="directory-results" className={surface}>
           <h2
             id="directory-results"
             className="text-foreground border-default-200 border-b px-4 py-3 font-semibold sm:px-6"
@@ -165,7 +165,7 @@ export function PromiseDirectoryProfile({
               {t("directoryViewPromises")}
             </Link>
           </header>
-          <section aria-labelledby="directory-terms" className={`${surface} shadow-small`}>
+          <section aria-labelledby="directory-terms" className={surface}>
             <div className="border-default-200 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 sm:px-6">
               <h2 id="directory-terms" className="text-foreground text-lg font-semibold">
                 {t(official ? "directoryPositions" : "directoryOfficeholders")}
