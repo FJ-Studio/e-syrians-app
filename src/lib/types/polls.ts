@@ -1,4 +1,4 @@
-import { ESUser } from "./account";
+import { PublicUserReference } from "./account";
 import { PollAudienceSavedListSummary } from "./audience";
 
 /**
@@ -84,7 +84,7 @@ export type Poll = {
   votes_count: number;
   ups_count: number;
   downs_count: number;
-  user: ESUser;
+  user: PublicUserReference | null;
   reveal_results: PollReveal;
   voters_are_visible: boolean;
   has_voted?: boolean;

@@ -108,10 +108,9 @@ jobs:
   commitlint:
     name: Commit messages
     runs-on: ubuntu-latest
-    # Only lint commits on PRs targeting develop. PRs to main (develop→main
-    # releases) contain commits that already passed lint when merged into
-    # develop, and re-checking the full range catches Copilot / bot merge
-    # commits that bypass husky hooks.
+    # Lint new commits on PRs targeting develop. When a feature syncs main
+    # while develop is behind, released main history is not a new PR commit.
+    # Keep the normal rules for every unreleased commit, including side branches.
     if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'develop'
     steps:
       - uses: actions/checkout@v6
@@ -123,8 +122,13 @@ jobs:
           cache: "npm"
       - run: npm ci
       - name: Validate commit messages
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          git rev-parse --verify 'refs/remotes/origin/main^{commit}'
           npx --no-install commitlint \
-            --from ${{ github.event.pull_request.base.sha }} \
-            --to ${{ github.event.pull_request.head.sha }} \
+            --from "$PR_BASE_SHA" \
+            --to "$PR_HEAD_SHA" \
+            --git-log-args '^refs/remotes/origin/main' \
             --verbose
