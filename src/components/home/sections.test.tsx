@@ -18,6 +18,23 @@ import HomepageSections from "./sections";
 
 const messages = { en, ar, ku };
 type Locale = keyof typeof messages;
+const diasporaPoll = {
+  en: {
+    audience: "Audience: members living abroad",
+    question: "What kind of activities would you like the Syrian community to organise in your country of residence?",
+    options: ["Social gatherings", "Cultural and language activities", "Professional meetups and networking"],
+  },
+  ar: {
+    audience: "الجمهور: الأعضاء المقيمون في الخارج",
+    question: "ما نوع الأنشطة التي تودّ أن ينظّمها المجتمع السوري في بلد إقامتك؟",
+    options: ["لقاءات اجتماعية", "أنشطة ثقافية ولغوية", "لقاءات مهنية وتبادل خبرات"],
+  },
+  ku: {
+    audience: "Kom: endamên li derveyî welêt dijîn",
+    question: "Tu dixwazî civaka Sûriyan li welatê ku tu lê dijî çi cure çalakiyan organîze bike?",
+    options: ["Hevdîtinên civakî", "Çalakiyên çandî û zimanî", "Hevdîtinên pîşeyî û parvekirina ezmûnan"],
+  },
+};
 const text = (value: string) =>
   value
     .replace(/<[^>]*>/g, "")
@@ -83,7 +100,7 @@ describe.each(["en", "ar", "ku"] as const)("homepage content in %s", (locale) =>
     expect(markup).not.toContain("homepage-design/assets");
   });
 
-  it("preserves locale-aware destinations and never advertises unreleased features or iOS availability", () => {
+  it("preserves locale-aware destinations without linking to unreleased features or an unavailable iOS app", () => {
     const markup = render(locale);
     expect(hrefs(markup)).toEqual([
       "#ways",
@@ -97,6 +114,19 @@ describe.each(["en", "ar", "ku"] as const)("homepage content in %s", (locale) =>
     ]);
     expect(markup).toContain(`href="${GOOGLE_PLAY_URL}" target="_blank" rel="noopener noreferrer"`);
     expect(markup).not.toMatch(/\/promises|Promise Tracker|الراصد|apps\.apple\.com|appstoreconnect|TestFlight/);
+  });
+
+  it("shows a localized iOS coming-soon note beside Google Play without a pretend download link", () => {
+    const apps = render(locale).match(/<section id="apps"[^>]*>[\s\S]*?<\/section>/)?.[0] ?? "";
+    const expected = {
+      en: "Coming soon on iOS.",
+      ar: "قريبًا على iOS.",
+      ku: "iOS — di nêzîk de.",
+    }[locale];
+    expect(text(apps)).toContain(expected);
+    expect(apps).toMatch(/<p[^>]*>[^<]*(?:<bdi dir="ltr">iOS<\/bdi>)[^<]*<\/p>/);
+    expect(hrefs(apps)).toEqual([GOOGLE_PLAY_URL]);
+    expect(apps).not.toMatch(/Apple|TestFlight|apps\.apple\.com|appstoreconnect/);
   });
 
   it("labels all three fictional examples and renders no live forms or pretend interactive controls", () => {
@@ -127,6 +157,24 @@ describe.each(["en", "ar", "ku"] as const)("homepage content in %s", (locale) =>
     ]).toEqual(expected);
     expect(text(markup)).toContain(expected[0]);
     expect(text(markup)).toContain(expected[1]);
+  });
+
+  it("pairs the abroad audience with a localised diaspora question and its three relevant options", () => {
+    const expected = diasporaPoll[locale];
+    expect({
+      audience: copy.examples.audience,
+      question: copy.examples.question,
+      options: [copy.examples.option_1, copy.examples.option_2, copy.examples.option_3],
+    }).toEqual(expected);
+
+    const poll = render(locale).match(/<figure\b[^>]*data-home-example="poll"[^>]*>[\s\S]*?<\/figure>/)?.[0] ?? "";
+    expect(poll).not.toBe("");
+    for (const value of [copy.examples.poll_label, copy.examples.poll_author, expected.audience, expected.question]) {
+      expect(text(poll)).toContain(value);
+    }
+    const options = [...poll.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map((match) => text(match[1]));
+    expect(options).toEqual(expected.options);
+    expect(poll).not.toMatch(/<(button|input|form|a)\b|tabindex=/i);
   });
 
   it("explains audiences and both verification types, including the optional paid check", () => {

@@ -242,10 +242,10 @@
       "poll_initials": "SK",
       "poll_author": "Shadi K.",
       "audience": "Kom: endamên li derveyî welêt dijîn",
-      "question": "Pirtûkxaneya taxê divê pêşî çi lê zêde bike?",
-      "option_1": "Saetên vekirî yên êvarê",
-      "option_2": "Quncikek ji bo zarokan",
-      "option_3": "Înterneta belaş",
+      "question": "Tu dixwazî civaka Sûriyan li welatê ku tu lê dijî çi cure çalakiyan organîze bike?",
+      "option_1": "Hevdîtinên civakî",
+      "option_2": "Çalakiyên çandî û zimanî",
+      "option_3": "Hevdîtinên pîşeyî û parvekirina ezmûnan",
       "idea_initials": "FD",
       "idea_author": "Feras D.",
       "idea_status": "Raman",
@@ -257,7 +257,8 @@
       "label": "Li ser webê û telefonê",
       "title": "<brand>E-Syrians</brand> bi xwe re bibe",
       "description": "<brand>E-Syrians</brand> di geroka xwe an li ser telefonê bi kar bîne. Beşdarî anketan bibe, profîla xwe birêve bibe û li her derê bi civakê re di têkiliyê de bimîne.",
-      "action": "Ji <brand>Google Play</brand> daxîne"
+      "action": "Ji <brand>Google Play</brand> daxîne",
+      "ios_coming_soon": "<brand>iOS</brand> — di nêzîk de."
     },
     "join": {
       "title": "Bibe beşek ji civakê",

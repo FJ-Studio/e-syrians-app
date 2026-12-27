@@ -324,6 +324,7 @@ export default function HomepageSections() {
             >
               {t.rich("apps.action", brandTags)}
             </Button>
+            <p className={styles.iosNote}>{t.rich("apps.ios_coming_soon", brandTags)}</p>
           </div>
           <PhoneDrawing />
         </div>

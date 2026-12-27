@@ -239,10 +239,10 @@
       "poll_initials": "SK",
       "poll_author": "Shadi K.",
       "audience": "Audience: members living abroad",
-      "question": "What should the neighbourhood library add first?",
-      "option_1": "Evening opening hours",
-      "option_2": "A children's corner",
-      "option_3": "Free internet access",
+      "question": "What kind of activities would you like the Syrian community to organise in your country of residence?",
+      "option_1": "Social gatherings",
+      "option_2": "Cultural and language activities",
+      "option_3": "Professional meetups and networking",
       "idea_initials": "FD",
       "idea_author": "Feras D.",
       "idea_status": "Idea",
@@ -254,7 +254,8 @@
       "label": "Web and mobile",
       "title": "Take <brand>E-Syrians</brand> with you",
       "description": "Use <brand>E-Syrians</brand> in your browser or on your phone. Take part in polls, manage your profile, and stay connected to the community wherever you are.",
-      "action": "Get it on <brand>Google Play</brand>"
+      "action": "Get it on <brand>Google Play</brand>",
+      "ios_coming_soon": "Coming soon on <brand>iOS</brand>."
     },
     "join": {
       "title": "Be part of the community",
