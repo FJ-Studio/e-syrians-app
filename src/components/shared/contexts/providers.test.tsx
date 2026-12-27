@@ -1,3 +1,4 @@
+import { renderedScripts } from "@/test-utils/html";
 import { runInNewContext } from "node:vm";
 import type { PropsWithChildren } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -21,9 +22,9 @@ function render() {
 }
 
 function bootstrap(markup: string) {
-  const script = markup.match(/<script\b[^>]*>([\s\S]*?)<\/script>/);
-  expect(script).not.toBeNull();
-  return script![1];
+  const scripts = renderedScripts(markup);
+  expect(scripts).toHaveLength(1);
+  return scripts[0];
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -34,7 +35,7 @@ describe("theme bootstrap compatibility", () => {
     const markup = render();
     expect(markup).toContain('<script type="text/javascript">');
     expect(markup).toContain("<main>Page content</main>");
-    expect(markup.match(/<script\b/g)).toHaveLength(1);
+    expect(renderedScripts(markup)).toHaveLength(1);
   });
 
   it("makes client remount copies non-executable instead of rendering inert JavaScript scripts", () => {

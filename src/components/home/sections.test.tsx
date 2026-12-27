@@ -1,4 +1,5 @@
 import { GOOGLE_PLAY_URL } from "@/lib/constants/misc";
+import { renderedText as text } from "@/test-utils/html";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -35,12 +36,6 @@ const diasporaPoll = {
     options: ["Hevdîtinên civakî", "Çalakiyên çandî û zimanî", "Hevdîtinên pîşeyî û parvekirina ezmûnan"],
   },
 };
-const text = (value: string) =>
-  value
-    .replace(/<[^>]*>/g, "")
-    .replaceAll("&#x27;", "'")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&amp;", "&");
 const hrefs = (markup: string) => [...markup.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
 
 function render(locale: Locale, children: ReactNode = <HomepageSections />) {
