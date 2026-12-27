@@ -178,6 +178,97 @@
     "title": "Bila em bên ew guherîna ku em dixwazin bibînin",
     "description": "Ji kerema xwe li ser teşebbûsên me binêre, û ger we hevgirtinê bi me bikin, ji bo guhertinê piştgirî bidin."
   },
+  "homepage": {
+    "about": {
+      "label": "E-Syrians çi ye?",
+      "title": "Platformek civakî ji bo Sûriyan, li her derê ku em dijîn",
+      "intro": "<brand>E-Syrians</brand> serjimariyeke bi beşdariya civakê, anketên ramanê û amûrên avakirina baweriyê di nav endaman de li hev dicivîne.",
+      "description": "Tu li Sûriyê bijî an li derveyî wê, dikarî ji bo nasîna baştir a civaka me beşdar bibî, ramanên xwe parve bikî û alîkariya pêşxistina platformê bikî.",
+      "action": "Bibîne tu çawa dikarî beşdar bibî"
+    },
+    "ways": {
+      "label": "Tu li vir çi dikarî bikî?",
+      "title": "Rêyên cuda yên beşdarbûnê",
+      "census": {
+        "group": "Serjimarî",
+        "title": "Beşdarî serjimariyê bibe",
+        "description": "Alîkariyê bike ku em Sûriyên li welêt û li derveyî welêt baştir nas bikin. Agahiyên xwe lê zêde bike û li amarên civakê yên hatine weşandin binêre.",
+        "action": "Serjimariyê keşf bike"
+      },
+      "polls": {
+        "group": "Anket",
+        "title": "Bi anketan ramanên xwe parve bike",
+        "description": "Beşdarî anketan bibe, pirsên xwe bipirse û encamên berdest bibîne. Her anket mîhengên xwe yên beşdarbûnê û nîşandana encaman hene.",
+        "audience_title": "Pirsê ji komeke diyar bike",
+        "audience_description": "Hin pirs bi komeke taybet ve girêdayî ne. Bi fîlterên berdest komekê ava bike û diyar bike ka kî dikare beşdarî anketa te bibe.",
+        "action": "Li anketan binêre",
+        "caption": "Encam ramanên kesên ku bersiv dane nîşan didin; ew ne bi xweber ramanên hemû Sûriyan in."
+      },
+      "platform": {
+        "group": "Platform",
+        "title": "Alîkariya pêşxistina <brand>E-Syrians</brand> bike",
+        "description": "Ramaneke te heye an te tiştek kêm dît? Çêtirkirinekê pêşniyar bike, piştgiriya ramanên endamên din bike û alîkar be ku em karên pêşerojê hilbijêrin.",
+        "action": "Li pêşniyaran binêre"
+      }
+    },
+    "trust": {
+      "label": "Bawerî çawa tê avakirin?",
+      "title": "Du cureyên piştrastkirinê. Du wateyên cuda.",
+      "community": {
+        "title": "Piştrastkirina civakî",
+        "subtitle": "Kesên ku te nas dikin",
+        "description": "Endamên ku te bi xwe nas dikin dikarin profîla te piştrast bikin. Bi vî awayî, bawerî di nav civakê de li ser nasîna hev tê avakirin.",
+        "prompt": "Kesên ku tu nas dikî piştrast bike",
+        "help": "Kesên ku tu bi xwe nas dikî piştrast bike. Profîla xwe bi kesên ku te nas dikin re parve bike da ku ew jî te piştrast bikin."
+      },
+      "identity": {
+        "title": "Piştrastkirina nasnameyê",
+        "subtitle": "Kontrola nasnameyê bi belgeyeke fermî",
+        "description": "<brand>Didit</brand> bi belgeyeke ku ji aliyê dewletê ve hatiye dayîn nasnameya te kontrol dike. Ev pêvajoyek ji piştrastkirina civakî cuda ye. Qebûlkirina vê kontrolê piştrastkirinên civakî zêde nake; piştrastkirina civakî jî nayê wê wateyê ku belgeya nasnameyê hatiye kontrolkirin.",
+        "prompt": "Nasnameya xwe bi belgeyeke fermî piştrast bike",
+        "help": "Tu dikarî kontrola nasnameyê bi belgeyeke fermî li ser <brand>Didit</brand> hilbijêrî. Ev xizmet bi bijarte û bi pere ye, û ji piştrastkirina civakî cuda ye."
+      },
+      "note": "Piştrastkirin rewşa hesabekî zelal dike. Ew nayê wê wateyê ku em piştgiriya raman an beşdariyên xwediyê hesabê dikin.",
+      "action": "Derbarê piştrastkirinê de bêtir bizane"
+    },
+    "examples": {
+      "data_label": "Mînaka raveker · ne daneyên rast in",
+      "poll_label": "Mînaka raveker · anketa xeyalî",
+      "idea_label": "Mînaka raveker · pêşniyara xeyalî",
+      "ages": "Beşdar li gorî temenê wan",
+      "location": "Beşdar li ku dijîn?",
+      "in_syria": "Li Sûriyê",
+      "abroad": "Li derveyî welêt",
+      "poll_initials": "SK",
+      "poll_author": "Shadi K.",
+      "audience": "Kom: endamên li derveyî welêt dijîn",
+      "question": "Pirtûkxaneya taxê divê pêşî çi lê zêde bike?",
+      "option_1": "Saetên vekirî yên êvarê",
+      "option_2": "Quncikek ji bo zarokan",
+      "option_3": "Înterneta belaş",
+      "idea_initials": "FD",
+      "idea_author": "Feras D.",
+      "idea_status": "Raman",
+      "idea_title": "Anketekê tomar bike da ku paşê bersiv bidî",
+      "idea_description": "Bila endam bikarin anketekê tomar bikin û dema wan hebe vegerin ser wê.",
+      "idea_action": "Piştgiriya vê ramanê bike"
+    },
+    "apps": {
+      "label": "Li ser webê û telefonê",
+      "title": "<brand>E-Syrians</brand> bi xwe re bibe",
+      "description": "<brand>E-Syrians</brand> di geroka xwe an li ser telefonê bi kar bîne. Beşdarî anketan bibe, profîla xwe birêve bibe û li her derê bi civakê re di têkiliyê de bimîne.",
+      "action": "Ji <brand>Google Play</brand> daxîne"
+    },
+    "join": {
+      "title": "Bibe beşek ji civakê",
+      "guest_description": "Hesabê xwe çêke, platformê keşf bike û hilbijêre ka tu dixwazî çawa beşdar bibî.",
+      "member_description": "Platformê keşf bike û hilbijêre ka tu dixwazî çawa beşdar bibî.",
+      "guest_action": "Tevlî E-Syrians bibe",
+      "member_action": "Biçe hesabê min",
+      "loading_action": "Hesabê te tê barkirin…",
+      "secondary": "Anketan keşf bike"
+    }
+  },
   "home": {
     "about": {
       "title": "Der barê min de",

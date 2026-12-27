@@ -175,6 +175,97 @@
     "title": "Let us be the change we want to see",
     "description": "We invite you to explore our initiatives and join us in making a difference if they resonate with you."
   },
+  "homepage": {
+    "about": {
+      "label": "What is E-Syrians?",
+      "title": "A community platform for Syrians, wherever we live",
+      "intro": "<brand>E-Syrians</brand> brings together a community-led census, opinion polls, and tools for building trust between members.",
+      "description": "Whether you live in Syria or abroad, you can contribute to a clearer picture of our community, share your views, and help shape the platform itself.",
+      "action": "Explore what you can do"
+    },
+    "ways": {
+      "label": "What can you do here?",
+      "title": "Different ways to take part",
+      "census": {
+        "group": "Census",
+        "title": "Contribute to the census",
+        "description": "Help build a clearer picture of Syrians at home and abroad. Add your information and explore the published community statistics.",
+        "action": "Explore the census"
+      },
+      "polls": {
+        "group": "Polls",
+        "title": "Share your views through polls",
+        "description": "Take part in polls, ask your own questions, and explore the available results. Each poll has its own participation and results settings.",
+        "audience_title": "Ask a specific audience",
+        "audience_description": "Some questions concern a particular group. Create an audience using the available filters and use it to define who can participate in your poll.",
+        "action": "Browse polls",
+        "caption": "Results describe the people who responded, not automatically the views of all Syrians."
+      },
+      "platform": {
+        "group": "The platform",
+        "title": "Help improve <brand>E-Syrians</brand>",
+        "description": "Have an idea or notice something missing? Suggest an improvement, support other members' ideas, and help shape what we work on next.",
+        "action": "View suggestions"
+      }
+    },
+    "trust": {
+      "label": "How trust works",
+      "title": "Two kinds of verification. Two different meanings.",
+      "community": {
+        "title": "Community verification",
+        "subtitle": "People who know you",
+        "description": "Members who know you personally can verify your profile. This builds a network of recognition within the community.",
+        "prompt": "Verify people you know",
+        "help": "Help build community trust by verifying people you personally know. Share your profile with people who know you so they can do the same."
+      },
+      "identity": {
+        "title": "ID verification",
+        "subtitle": "A document-based identity check",
+        "description": "<brand>Didit</brand> checks your government-issued ID through a separate verification process. An approved ID check does not add community verifications, and community verification does not mean an ID has been checked.",
+        "prompt": "Verify your identity with an ID",
+        "help": "Choose a separate identity check using a government-issued document. This optional, paid process is handled by <brand>Didit</brand> and is distinct from community verification."
+      },
+      "note": "Verification helps people understand an account's status. It is not an endorsement of that person's opinions or contributions.",
+      "action": "Learn more about verification"
+    },
+    "examples": {
+      "data_label": "Illustrative example · not real data",
+      "poll_label": "Illustrative example · fictional poll",
+      "idea_label": "Illustrative example · fictional idea",
+      "ages": "Participants by age group",
+      "location": "Where participants live",
+      "in_syria": "In Syria",
+      "abroad": "Abroad",
+      "poll_initials": "SK",
+      "poll_author": "Shadi K.",
+      "audience": "Audience: members living abroad",
+      "question": "What should the neighbourhood library add first?",
+      "option_1": "Evening opening hours",
+      "option_2": "A children's corner",
+      "option_3": "Free internet access",
+      "idea_initials": "FD",
+      "idea_author": "Feras D.",
+      "idea_status": "Idea",
+      "idea_title": "Save a poll to answer later",
+      "idea_description": "Let members bookmark a poll and come back to it when they have time.",
+      "idea_action": "Support this idea"
+    },
+    "apps": {
+      "label": "Web and mobile",
+      "title": "Take <brand>E-Syrians</brand> with you",
+      "description": "Use <brand>E-Syrians</brand> in your browser or on your phone. Take part in polls, manage your profile, and stay connected to the community wherever you are.",
+      "action": "Get it on <brand>Google Play</brand>"
+    },
+    "join": {
+      "title": "Be part of the community",
+      "guest_description": "Create your account, explore the platform, and choose how you want to contribute.",
+      "member_description": "Explore the platform and choose how you want to contribute.",
+      "guest_action": "Join E-Syrians",
+      "member_action": "Go to my account",
+      "loading_action": "Loading your account…",
+      "secondary": "Explore the polls"
+    }
+  },
   "home": {
     "about": {
       "title": "About me",
