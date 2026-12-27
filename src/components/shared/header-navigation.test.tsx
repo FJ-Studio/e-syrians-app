@@ -9,6 +9,11 @@ import ku from "../../../messages/ku.json";
 const h = vi.hoisted(() => ({
   status: "unauthenticated" as "unauthenticated" | "authenticated" | "loading",
   avatar: undefined as string | undefined,
+  currentAvatar: undefined as string | undefined,
+  uuid: "fixture-owner",
+  avatarHook: vi.fn(),
+  avatarError: vi.fn(),
+  avatarLoaded: vi.fn(),
   locale: "en" as "en" | "ar" | "ku",
   pathname: "/polls",
   isOpen: false,
@@ -38,8 +43,14 @@ vi.mock("@heroui/react", () =>
 vi.mock("@/i18n/routing", () => ({ Link: "LocalizedLink", usePathname: () => h.pathname }));
 vi.mock("next/link", () => ({ default: "NextLink" }));
 vi.mock("next-auth/react", () => ({
-  useSession: () => ({ status: h.status, data: { user: { avatar: h.avatar } } }),
+  useSession: () => ({ status: h.status, data: { user: { avatar: h.avatar, uuid: h.uuid } } }),
   signOut: h.signOut,
+}));
+vi.mock("@/components/hooks/use-account-avatar", () => ({
+  default: (uuid?: string) => {
+    h.avatarHook(uuid);
+    return { avatar: uuid ? h.currentAvatar?.trim() : undefined, onError: h.avatarError, onLoad: h.avatarLoaded };
+  },
 }));
 vi.mock("next-intl", async (original) => {
   const actual = await original<typeof import("next-intl")>();
@@ -77,6 +88,8 @@ const renderNav = () => Nav({});
 beforeEach(() => {
   h.status = "unauthenticated";
   h.avatar = undefined;
+  h.currentAvatar = undefined;
+  h.uuid = "fixture-owner";
   h.locale = "en";
   h.pathname = "/polls";
   h.isOpen = false;
@@ -108,20 +121,25 @@ describe("header account menu", () => {
   it.each(["en", "ar", "ku"] as const)("shows the signed-in user's small avatar in %s", (locale) => {
     h.status = "authenticated";
     h.locale = locale;
-    h.avatar = "https://example.test/avatar.jpg";
+    h.avatar = "https://example.test/expired-login-avatar.jpg";
+    h.currentAvatar = "https://example.test/current-avatar.jpg";
     const tree = renderActions();
     const avatar = all(tree, "Avatar")[0];
-    expect(avatar.props.src).toBe(h.avatar);
+    expect(avatar.props.src).toBe(h.currentAvatar);
+    expect(h.avatarHook).toHaveBeenCalledWith(h.uuid);
     expect(avatar.props.className).toBe("size-6 shrink-0");
     expect(avatar.props["aria-hidden"]).toBe("true");
     expect(avatar.props.showFallback).toBe(true);
     expect(avatar.props.fallback).toMatchObject({ props: { icon: userIcon } });
+    expect(avatar.props.onError).toBe(h.avatarError);
+    expect(avatar.props.imgProps).toEqual({ onLoad: h.avatarLoaded });
     expect(all(tree, "Button")[0].props["aria-label"]).toBe({ en, ar, ku }[locale].common.account);
   });
 
   it.each([undefined, "", "   "])("keeps the person icon when the signed-in user has no avatar (%s)", (avatar) => {
     h.status = "authenticated";
     h.avatar = avatar;
+    h.currentAvatar = avatar;
     const tree = renderActions();
     expect(all(tree, "Avatar")).toHaveLength(0);
     expect((all(tree, "Button")[0].props.children as Tree[])[0]).toMatchObject({ props: { icon: userIcon } });
@@ -130,7 +148,9 @@ describe("header account menu", () => {
   it.each(["unauthenticated", "loading"] as const)("never shows a stale avatar while %s", (status) => {
     h.status = status;
     h.avatar = "https://example.test/previous-user.jpg";
+    h.currentAvatar = h.avatar;
     expect(all(renderActions(), "Avatar")).toHaveLength(0);
+    expect(h.avatarHook).toHaveBeenCalledWith(undefined);
   });
 
   it.each(["en", "ar", "ku"] as const)("includes every dashboard destination and sign out in %s", (locale) => {

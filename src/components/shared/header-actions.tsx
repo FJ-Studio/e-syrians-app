@@ -1,5 +1,6 @@
 "use client";
 
+import useAccountAvatar from "@/components/hooks/use-account-avatar";
 import { Link, usePathname } from "@/i18n/routing";
 import { Avatar, Button, Dropdown, DropdownItem, DropdownMenu, DropdownSection, DropdownTrigger } from "@heroui/react";
 import arrowRightOnRectangleIcon from "@iconify-icons/heroicons/arrow-right-on-rectangle";
@@ -15,7 +16,7 @@ const HeaderActions: FC = () => {
   const t = useTranslations();
   const { data: session, status } = useSession();
   const pathname = usePathname();
-  const avatar = session?.user?.avatar?.trim();
+  const { avatar, onError, onLoad } = useAccountAvatar(status === "authenticated" ? session?.user?.uuid : undefined);
 
   if (status === "loading") {
     return (
@@ -52,6 +53,8 @@ const HeaderActions: FC = () => {
               className="size-6 shrink-0"
               showFallback
               fallback={<Icon icon={userIcon} className="size-6" />}
+              onError={onError}
+              imgProps={{ onLoad }}
             />
           ) : (
             <Icon icon={userIcon} className="size-6 shrink-0" />
