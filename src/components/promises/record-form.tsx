@@ -384,6 +384,7 @@ export function PromiseRecordForm({
             selected={values.responsibles}
             change={(items) => setField("responsibles", items)}
             parties={parties}
+            responsibilityLabels={initial?.responsibility_labels}
             disabled={disabled}
             invalid={issues.includes("responsibles")}
           />

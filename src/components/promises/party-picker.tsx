@@ -2,7 +2,12 @@
 
 import { Link } from "@/i18n/routing";
 import type { DirectoryEntry } from "@/lib/promises/api";
-import { MAX_PROMISE_ITEMS, type DraftResponsibility } from "@/lib/promises/contributions";
+import {
+  MAX_PROMISE_ITEMS,
+  savedResponsibilityLabel,
+  type DraftDetail,
+  type DraftResponsibility,
+} from "@/lib/promises/contributions";
 import { directoryKinds, directoryProfileHref, type DirectoryKind } from "@/lib/promises/directory";
 import { directoryProposalHref } from "@/lib/promises/directory-contributions";
 import type { Locale } from "@/lib/types/locale";
@@ -31,6 +36,7 @@ export function PromisePartyPicker({
   selected,
   change,
   parties,
+  responsibilityLabels,
   disabled,
   invalid,
 }: {
@@ -38,6 +44,7 @@ export function PromisePartyPicker({
   selected: DraftResponsibility[];
   change: (selected: DraftResponsibility[]) => void;
   parties: DirectoryEntry[];
+  responsibilityLabels?: DraftDetail["responsibility_labels"];
   disabled: boolean;
   invalid?: boolean;
 }) {
@@ -87,7 +94,8 @@ export function PromisePartyPicker({
                   ]
                 : [],
             );
-            const name = references.map((ref) => ref.name).join(" · ") || t("record.existingReference");
+            const savedLabel = savedResponsibilityLabel(item, responsibilityLabels);
+            const name = savedLabel ?? (references.map((ref) => ref.name).join(" · ") || t("record.existingReference"));
             return (
               <li key={index} className="max-w-full min-w-0">
                 <Chip
@@ -111,18 +119,22 @@ export function PromisePartyPicker({
                     )
                   }
                 >
-                  {references.length
-                    ? references.map((ref) => (
-                        <Link
-                          key={ref.kind}
-                          href={directoryProfileHref(ref.kind, ref.id)}
-                          prefetch={false}
-                          className="underline underline-offset-2"
-                        >
-                          <bdi lang={ref.language}>{ref.name}</bdi>
-                        </Link>
-                      ))
-                    : name}
+                  {savedLabel && item.office_term_id ? (
+                    <bdi dir="auto">{savedLabel}</bdi>
+                  ) : references.length ? (
+                    references.map((ref) => (
+                      <Link
+                        key={ref.kind}
+                        href={directoryProfileHref(ref.kind, ref.id)}
+                        prefetch={false}
+                        className="underline underline-offset-2"
+                      >
+                        <bdi lang={ref.language}>{ref.name}</bdi>
+                      </Link>
+                    ))
+                  ) : (
+                    name
+                  )}
                 </Chip>
               </li>
             );

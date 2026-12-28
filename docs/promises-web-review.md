@@ -1,5 +1,28 @@
 # Promise Tracker local web review
 
+## Merge-readiness follow-up
+
+Public server reads can sign a per-visitor identity using the dedicated,
+server-only `PROMISE_READ_PROXY_SECRET`, matched to the API value. On
+Vercel, the identity comes only from its `x-vercel-forwarded-for` address;
+neither a browser-provided reader ID nor a generic forwarding header is
+trusted. The raw address and secret are never forwarded. Signatures are
+short-lived and bound to the target path/query, and outgoing reads refuse
+redirects. The API retains the 60/minute quota for each reader and normal
+IP limiting for direct/invalid requests. This setting is intentionally
+unconfigured in this checkpoint; rollout requires configuring both sides
+and applying the API's documented cache/worker reload procedure. No
+production environment, Didit flag, or live AI setting is changed here.
+
+Reopened promise forms consume the API's private `responsibility_labels`
+metadata for office-term references, including person, role and
+institution. Labels match exact saved references rather than row indexes
+and remain display-only: editing or resubmitting retains the original IDs
+and never adds label metadata to the write payload. Older responses and
+unresolved/unapproved labels retain a safe generic fallback. Arabic,
+English and Kurdish labels render as escaped text with automatic bidi
+direction.
+
 This checkpoint is local-only on `promises-tracker`. It does not enable live AI or change Didit, production, or mobile.
 
 ## Review data

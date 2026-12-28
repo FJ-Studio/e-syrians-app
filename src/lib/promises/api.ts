@@ -2,6 +2,7 @@ import type { Locale } from "@/lib/types/locale";
 import { isComplete, nextDeadlineTarget } from "./agenda";
 import { apiBrowseQuery, type Assessment, type Browse, type DeadlineState } from "./browse";
 import type { DirectoryKind } from "./directory";
+import { promisePublicReadHeaders } from "./public-read-headers";
 
 export type ApiResult<T> = { kind: "ok"; data: T } | { kind: "missing" } | { kind: "error" };
 export type Page<T, Key extends string> = Record<Key, T[]> & {
@@ -141,7 +142,8 @@ async function read<T>(path: string, locale: Locale, params?: URLSearchParams): 
     if (params) url.search = params.toString();
     const response = await fetch(url, {
       cache: "no-store",
-      headers: { Accept: "application/json", "Accept-Language": locale },
+      redirect: "error",
+      headers: { Accept: "application/json", "Accept-Language": locale, ...(await promisePublicReadHeaders(url)) },
       signal: AbortSignal.timeout(8_000),
     });
     if (response.status === 404) return { kind: "missing" };

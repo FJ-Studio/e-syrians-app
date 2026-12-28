@@ -60,8 +60,35 @@ export type Submission = {
 };
 export type DraftDetail = Submission & {
   payload: DraftPayload;
+  responsibility_labels?: { reference: DraftResponsibility; label: string | null }[];
   review: { outcome: string; reason: string | null } | null;
 };
+
+/** Bind display-only API labels to exact references, not their position in an edited list. */
+export function savedResponsibilityLabel(
+  reference: DraftResponsibility,
+  labels: DraftDetail["responsibility_labels"] = [],
+): string | undefined {
+  const entries = Object.entries(reference).filter(([, value]) => value != null);
+  if (!entries.length || !Array.isArray(labels)) return undefined;
+  const found = labels.find((entry) => {
+    if (!entry?.reference || typeof entry.reference !== "object" || Array.isArray(entry.reference)) return false;
+    const candidate = Object.entries(entry.reference).filter(([, value]) => value != null);
+    return (
+      candidate.length === entries.length &&
+      entries.every(([key, value]) =>
+        candidate.some(
+          ([field, other]) =>
+            field === key &&
+            typeof value === "string" &&
+            typeof other === "string" &&
+            (key.endsWith("_id") ? value.toLowerCase() === other.toLowerCase() : value === other),
+        ),
+      )
+    );
+  });
+  return typeof found?.label === "string" && found.label.trim() ? found.label : undefined;
+}
 
 export const isEditableDraft = (draft: Pick<Submission, "state">) =>
   draft.state === "draft" || draft.state === "changes_requested";
