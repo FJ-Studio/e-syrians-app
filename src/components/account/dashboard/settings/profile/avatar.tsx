@@ -1,5 +1,6 @@
 "use client";
 import useServerError from "@/components/hooks/localization/server-errors";
+import useAccountAvatar from "@/components/hooks/use-account-avatar";
 import ImageCropper from "@/components/shared/image-cropper";
 import extractErrors from "@/lib/extract-errors";
 import { generateToken } from "@/lib/recaptcha";
@@ -32,6 +33,7 @@ const AccountAvatar: FC<UpdateAvatarProps> = ({ user, onUpdated }) => {
   const {
     handleSubmit,
     setValue,
+    resetField,
     control,
     formState: { isSubmitting },
   } = useForm<AvatarFields>({
@@ -44,6 +46,7 @@ const AccountAvatar: FC<UpdateAvatarProps> = ({ user, onUpdated }) => {
   // nicely with React Compiler memoization.
   const avatar = useWatch({ control, name: "avatar" });
   const serverError = useServerError();
+  const { avatar: savedAvatar, refreshAvatar } = useAccountAvatar(user?.uuid);
 
   /* eslint-disable react-hooks/set-state-in-effect --
    * Manage the lifetime of the object URL for the picked File. This is the
@@ -64,7 +67,7 @@ const AccountAvatar: FC<UpdateAvatarProps> = ({ user, onUpdated }) => {
 
   // Preview is derived during render: the blob URL takes precedence when a
   // new file is picked, otherwise fall back to the user's saved avatar.
-  const preview = blobUrl ?? user?.avatar ?? null;
+  const preview = blobUrl ?? savedAvatar ?? null;
 
   const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -96,22 +99,38 @@ const AccountAvatar: FC<UpdateAvatarProps> = ({ user, onUpdated }) => {
   }, [cropSrc]);
 
   const save = async (data: AvatarFields) => {
-    const token = await generateToken("update_avatar");
-    const formData = new FormData();
-    formData.append("avatar", data.avatar as File);
-    formData.append("recaptcha_token", token);
-    const response = await fetch("/api/account/profile/update/avatar", {
-      method: "POST",
-      headers: {
-        "Accept-Language": locale,
-      },
-      body: formData,
-    });
+    if (!user?.uuid) return;
+    let response: Response;
+    try {
+      const token = await generateToken("update_avatar");
+      const formData = new FormData();
+      formData.append("avatar", data.avatar as File);
+      formData.append("recaptcha_token", token);
+      response = await fetch("/api/account/profile/update/avatar", {
+        method: "POST",
+        headers: {
+          "Accept-Language": locale,
+          "X-Account-UUID": user.uuid,
+        },
+        body: formData,
+      });
+    } catch {
+      toast.error(t("update.error"));
+      return;
+    }
 
     if (response.ok) {
       toast.success(t("update.success"));
-      // Refetch profile so the new server-side avatar URL propagates everywhere
+      // The upload returns a storage URL, not necessarily a signed/readable one.
+      // Re-fetch server-owned data instead of storing that URL or a blob in auth.
       onUpdated?.();
+      try {
+        await refreshAvatar();
+        resetField("avatar");
+      } catch {
+        // The upload succeeded. Focus/reconnect/polling can retry the refresh;
+        // don't misreport a saved photo as a failed upload during an outage.
+      }
     } else {
       try {
         const result = await response.json();
@@ -157,7 +176,12 @@ const AccountAvatar: FC<UpdateAvatarProps> = ({ user, onUpdated }) => {
             >
               {t("avatar.upload")}
             </Button>
-            <Button color="primary" type="submit" isDisabled={isSubmitting || !avatar} isLoading={isSubmitting}>
+            <Button
+              color="primary"
+              type="submit"
+              isDisabled={isSubmitting || !avatar || !user?.uuid}
+              isLoading={isSubmitting}
+            >
               {t("avatar.save")}
             </Button>
           </div>
