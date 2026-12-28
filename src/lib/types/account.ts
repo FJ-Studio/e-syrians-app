@@ -87,6 +87,32 @@ export type ESUser = CommunityVerificationStatus & {
   deletion_scheduled_for?: string | null;
 };
 
+export type UserSocialLinks = Pick<
+  ESUser,
+  | "facebook_link"
+  | "twitter_link"
+  | "instagram_link"
+  | "linkedin_link"
+  | "youtube_link"
+  | "twitch_link"
+  | "tiktok_link"
+  | "website"
+  | "github_link"
+  | "snapchat_link"
+  | "pinterest_link"
+>;
+
+/** A public author is not an authenticated account. Retained polls can outlive it. */
+export type PublicUserReference = UserSocialLinks &
+  Pick<ESUser, "name" | "surname" | "verification_badge"> & {
+    uuid: string | null;
+    is_deleted?: boolean;
+    avatar?: string | null;
+    hometown?: Province | null;
+    gender?: Gender | null;
+    created_at?: string | null;
+  };
+
 export type AppNotification = {
   id: string;
   type: string;

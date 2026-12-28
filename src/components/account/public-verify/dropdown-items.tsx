@@ -1,5 +1,5 @@
 "use client";
-import { ESUser } from "@/lib/types/account";
+import { UserSocialLinks } from "@/lib/types/account";
 import { Button, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger } from "@heroui/react";
 import ellipsisVerticalIcon from "@iconify-icons/heroicons/ellipsis-vertical";
 import { Icon } from "@iconify/react";
@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { FC } from "react";
 
 type Props = {
-  user: ESUser;
+  user: UserSocialLinks;
 };
 const UserCardLinksDropdown: FC<Props> = ({ user }) => {
   const t = useTranslations("socialLinks");
